@@ -49,7 +49,7 @@
 
 ## Блок B. Сервер (Node.js + Express + Socket.io)
 
-- [ ] 3. Bootstrap сервера: Express + HTTP(S) + Socket.io
+- [x] 3. Bootstrap сервера: Express + HTTP(S) + Socket.io
   - Поднять Express, прицепить Socket.io с CORS-origin, раздача статики клиента + health-эндпоинт.
   - 3.1. `index.ts`: создание Express-приложения, http-сервера, инициализация Socket.io.
   - 3.2. CORS-origin из env (`CLIENT_ORIGIN`); чтение `PORT`, `NODE_ENV`.
