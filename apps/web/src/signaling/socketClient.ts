@@ -14,22 +14,61 @@ export interface SocketClientOptions {
   url?: string;
 }
 
+/**
+ * Состояние соединения для UI:
+ * - `idle` — ещё не подключались;
+ * - `connecting` — идёт подключение;
+ * - `connected` — соединение установлено;
+ * - `disconnected` — соединение разорвано после успешного подключения;
+ * - `unavailable` — сервер недоступен (connect_error/таймаут, US-13).
+ */
+export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'unavailable';
+
+type ConnectionListener = (state: ConnectionState) => void;
+
 export class SocketClient {
   /** Типизированный сокет: используйте `.emit`/`.on` напрямую — они проверяются типами. */
   readonly socket: AppSocket;
+
+  private state: ConnectionState = 'idle';
+  private readonly listeners = new Set<ConnectionListener>();
 
   constructor(options: SocketClientOptions = {}) {
     // autoConnect:false — соединением управляет потребитель явным connect().
     this.socket = options.url
       ? io(options.url, { autoConnect: false })
       : io({ autoConnect: false });
+
+    this.socket.on('connect', () => this.setState('connected'));
+    this.socket.on('disconnect', () => this.setState('disconnected'));
+    // connect_error — сервер недоступен или соединение не удалось (в т.ч. таймаут).
+    this.socket.on('connect_error', () => this.setState('unavailable'));
   }
 
   connect(): void {
-    if (!this.socket.connected) this.socket.connect();
+    if (this.socket.connected) return;
+    this.setState('connecting');
+    this.socket.connect();
   }
 
   disconnect(): void {
     this.socket.disconnect();
+  }
+
+  getState(): ConnectionState {
+    return this.state;
+  }
+
+  /** Подписка на изменения состояния. Сразу вызывает колбэк с текущим состоянием. Возвращает отписку. */
+  onConnectionState(listener: ConnectionListener): () => void {
+    this.listeners.add(listener);
+    listener(this.state);
+    return () => this.listeners.delete(listener);
+  }
+
+  private setState(next: ConnectionState): void {
+    if (next === this.state) return;
+    this.state = next;
+    for (const listener of this.listeners) listener(next);
   }
 }
