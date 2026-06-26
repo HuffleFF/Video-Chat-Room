@@ -88,7 +88,7 @@
   - 7.3. Feature-detect WebRTC (`RTCPeerConnection`, `getUserMedia`) на загрузке → экран-заглушка при отсутствии.
   - _Requirements: F-36, раздел 6 (экраны), Design: §4 (клиент), §8_
 
-- [ ] 8. `socketClient` — типизированная обёртка над socket.io-client
+- [x] 8. `socketClient` — типизированная обёртка над socket.io-client
   - 8.1. Инициализация соединения, типизированные `emit`/`on` по `events.ts`.
   - 8.2. Обработка `connect_error`/`connect_timeout` → состояние «сервер недоступен».
   - 8.3. Промис-обёртка для `join-room` ack.

@@ -1,6 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 
-import type { ClientToServerEvents, ServerToClientEvents } from '@video-chat-room/shared';
+import type {
+  ClientToServerEvents,
+  JoinAck,
+  JoinRoomPayload,
+  ServerToClientEvents,
+} from '@video-chat-room/shared';
 
 /**
  * Типизированная обёртка над socket.io-client (TDD §4, §6).
@@ -30,6 +35,9 @@ export class SocketClient {
   /** Типизированный сокет: используйте `.emit`/`.on` напрямую — они проверяются типами. */
   readonly socket: AppSocket;
 
+  /** Таймаут ожидания ack на join-room, мс. */
+  private static readonly JOIN_TIMEOUT_MS = 8000;
+
   private state: ConnectionState = 'idle';
   private readonly listeners = new Set<ConnectionListener>();
 
@@ -53,6 +61,25 @@ export class SocketClient {
 
   disconnect(): void {
     this.socket.disconnect();
+  }
+
+  /**
+   * Войти в комнату и дождаться ack сервера (TDD §6).
+   * Промис резолвится с `JoinAck` ({ ok:true, ... } | { ok:false, reason }).
+   * Реджектится, если сервер не ответил за отведённое время (сервер недоступен).
+   */
+  joinRoom(payload: JoinRoomPayload): Promise<JoinAck> {
+    return new Promise<JoinAck>((resolve, reject) => {
+      this.socket
+        .timeout(SocketClient.JOIN_TIMEOUT_MS)
+        .emit('join-room', payload, (err: Error | null, ack: JoinAck) => {
+          if (err) {
+            reject(new Error('Сервер не ответил на запрос входа в комнату (таймаут)'));
+            return;
+          }
+          resolve(ack);
+        });
+    });
   }
 
   getState(): ConnectionState {
