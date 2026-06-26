@@ -1,10 +1,17 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
+import { isWebRTCSupported } from './lib/webrtc-support';
 import { RoomScreen } from './pages/RoomScreen';
 import { StartScreen } from './pages/StartScreen';
+import { UnsupportedScreen } from './pages/UnsupportedScreen';
 
-/** Корневой компонент: роутинг между стартовым экраном и комнатой. */
+/** Корневой компонент: feature-detect WebRTC, затем роутинг. */
 export function App() {
+  // Нет поддержки WebRTC → дальше идти нет смысла, показываем заглушку.
+  if (!isWebRTCSupported()) {
+    return <UnsupportedScreen />;
+  }
+
   return (
     <BrowserRouter>
       <Routes>

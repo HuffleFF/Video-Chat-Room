@@ -82,7 +82,7 @@
 
 ## Блок C. Клиент: инфраструктура и старт
 
-- [ ] 7. Каркас клиента (React + Vite)
+- [x] 7. Каркас клиента (React + Vite)
   - 7.1. Инициализация Vite + React + TS в `apps/web`; роутинг (`/` StartScreen, `/room/:roomId` RoomScreen).
   - 7.2. Подключение `packages/shared`; базовая тема/layout, глобальные стили (десктоп от 1024px).
   - 7.3. Feature-detect WebRTC (`RTCPeerConnection`, `getUserMedia`) на загрузке → экран-заглушка при отсутствии.
