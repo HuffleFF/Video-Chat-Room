@@ -46,11 +46,19 @@ export class RoomManager {
     return { ok: true, room };
   }
 
-  /** Выйти из комнаты: удалить участника. Возвращает комнату (или undefined, если её нет). */
+  /**
+   * Выйти из комнаты: удалить участника. Если комната опустела (`size === 0`),
+   * она вместе с id и историей чата немедленно удаляется из памяти (TDD §3, PRD F-09/F-25)
+   * — тогда возвращается `undefined`. Иначе возвращается оставшаяся комната.
+   */
   leave(roomId: string, socketId: string): Room | undefined {
     const room = this.rooms.get(roomId);
     if (!room) return undefined;
     room.remove(socketId);
+    if (room.isEmpty()) {
+      this.rooms.delete(roomId);
+      return undefined;
+    }
     return room;
   }
 

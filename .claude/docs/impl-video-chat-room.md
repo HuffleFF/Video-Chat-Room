@@ -57,7 +57,7 @@
   - 3.4. Базовый graceful shutdown.
   - _Requirements: F-35, раздел 7 (HTTPS/CORS), Design: §4 (index.ts), §12_
 
-- [ ] 4. Доменный слой: `RoomManager`, `Room`, `Participant` (in-memory)
+- [x] 4. Доменный слой: `RoomManager`, `Room`, `Participant` (in-memory)
   - In-memory реестр комнат с ленивым созданием и удалением.
   - 4.1. `Participant`: `socketId`, `displayName`, `micEnabled`, `cameraEnabled`, `joinedAt`.
   - 4.2. `Room`: `participants: Map`, `messages: []`, `createdAt`; методы `add/remove/list`, `pushMessage`.
