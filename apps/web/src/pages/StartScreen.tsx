@@ -1,12 +1,19 @@
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
-/** Стартовый экран: ввод имени и создание/вход в комнату (наполняется в задаче 9). */
+import { NameForm } from '../components/NameForm';
+
+/** Стартовый экран: ввод имени и создание комнаты (переход — в 9.2). */
 export function StartScreen() {
   return (
     <main className="screen">
-      <h1>Видеочат-комната</h1>
-      <p>Групповой видеозвонок до {MAX_PARTICIPANTS} участников с чатом.</p>
-      <p>Стартовый экран — заглушка (ввод имени и «Создать комнату» — задача 9).</p>
+      <NameForm
+        title="Видеочат-комната"
+        hint={`Групповой видеозвонок до ${MAX_PARTICIPANTS} участников с чатом.`}
+        submitLabel="Создать комнату"
+        onSubmit={() => {
+          /* генерация roomId и переход — задача 9.2 */
+        }}
+      />
     </main>
   );
 }
