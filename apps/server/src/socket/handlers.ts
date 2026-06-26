@@ -120,6 +120,18 @@ export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
       });
     });
 
+    // 6.4 — медиа-статус: обновляем флаги участника и шлём остальным.
+    socket.on('media-state', ({ micEnabled, cameraEnabled }) => {
+      const roomId = socket.data.roomId;
+      if (!roomId) return;
+      const participant = rooms.getRoom(roomId)?.get(socket.id);
+      if (!participant) return;
+
+      participant.micEnabled = micEnabled;
+      participant.cameraEnabled = cameraEnabled;
+      socket.to(roomId).emit('media-state', { id: socket.id, micEnabled, cameraEnabled });
+    });
+
     socket.on('disconnect', () => {
       // Полный выход (broadcast user-left + system) — в 6.5.
       throttles.delete(socket.id);
