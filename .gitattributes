@@ -1,0 +1,8 @@
+# Нормализация переводов строк: в репозитории — LF, в рабочей копии — по ОС.
+* text=auto eol=lf
+
+# Бинарные/локфайлы — без нормализации
+package-lock.json -text
+*.png binary
+*.jpg binary
+*.ico binary

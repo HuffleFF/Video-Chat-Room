@@ -1,0 +1,19 @@
+{
+  "name": "@video-chat-room/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "echo \"server dev — реализуется в задаче 3 (bootstrap Express + Socket.io)\" && exit 0",
+    "build": "tsc --build",
+    "start": "node ./dist/index.js",
+    "test": "echo \"no tests yet\" && exit 0"
+  },
+  "dependencies": {
+    "@video-chat-room/shared": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0"
+  }
+}
