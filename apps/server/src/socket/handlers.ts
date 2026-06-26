@@ -13,7 +13,7 @@ import type {
 import { toParticipantInfo } from '../domain/participant.js';
 import { RoomManager } from '../domain/room-manager.js';
 import { ChatThrottle } from '../lib/throttle.js';
-import { sanitizeName } from '../lib/validation.js';
+import { sanitizeName, validateMessage } from '../lib/validation.js';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
 type IOSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
@@ -84,6 +84,40 @@ export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
     });
     socket.on('signal-ice', ({ to, candidate }) => {
       io.to(to).emit('signal-ice', { from: socket.id, candidate });
+    });
+
+    // 6.3 — чат: throttle → валидация → история → broadcast всем в комнате.
+    socket.on('chat-message', ({ text }) => {
+      const roomId = socket.data.roomId;
+      const authorName = socket.data.displayName;
+      if (!roomId || !authorName) return; // не в комнате — игнорируем
+
+      // Анти-флуд: молча отбрасываем сверхлимитные сообщения.
+      if (throttles.get(socket.id)?.tryConsume() === false) return;
+
+      const valid = validateMessage(text);
+      if (!valid.ok) {
+        socket.emit('server-error', { code: 'INVALID_MESSAGE', message: 'Некорректное сообщение' });
+        return;
+      }
+
+      const room = rooms.getRoom(roomId);
+      if (!room) return;
+
+      const msg: ChatMessage = {
+        id: randomUUID(),
+        kind: 'user',
+        authorName,
+        text: valid.text,
+        ts: Date.now(),
+      };
+      room.pushMessage(msg);
+      io.to(roomId).emit('chat-message', {
+        id: msg.id,
+        authorName,
+        text: msg.text,
+        ts: msg.ts,
+      });
     });
 
     socket.on('disconnect', () => {
