@@ -132,8 +132,33 @@ export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
       socket.to(roomId).emit('media-state', { id: socket.id, micEnabled, cameraEnabled });
     });
 
+    // 6.5 — выход из комнаты (общий для leave-room и disconnect).
+    function leaveCurrentRoom(): void {
+      const roomId = socket.data.roomId;
+      if (!roomId) return;
+      const name = socket.data.displayName ?? 'Участник';
+
+      // Удаляем участника; комната удаляется из памяти, если опустела.
+      rooms.leave(roomId, socket.id);
+      void socket.leave(roomId);
+      socket.data.roomId = undefined;
+
+      // Остальным: участник вышел.
+      socket.to(roomId).emit('user-left', { id: socket.id });
+
+      // Системное сообщение — только если комната ещё жива (есть кому показать/хранить).
+      const room = rooms.getRoom(roomId);
+      if (room) {
+        const sys = makeSystemMessage(`${name} покинул комнату`);
+        room.pushMessage(sys);
+        socket.to(roomId).emit('system-message', { id: sys.id, text: sys.text, ts: sys.ts });
+      }
+    }
+
+    socket.on('leave-room', leaveCurrentRoom);
+
     socket.on('disconnect', () => {
-      // Полный выход (broadcast user-left + system) — в 6.5.
+      leaveCurrentRoom();
       throttles.delete(socket.id);
       console.log(`[socket] disconnected: ${socket.id}`);
     });

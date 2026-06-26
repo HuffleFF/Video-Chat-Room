@@ -71,7 +71,7 @@
   - 5.3. Простой throttle/token-bucket на `chat-message` (минимальный интервал между сообщениями).
   - _Requirements: F-19/38, F-39, F-40, п.24, Design: §4 (lib/validation), §10_
 
-- [ ] 6. Socket.io-обработчики (`socket/handlers`)
+- [x] 6. Socket.io-обработчики (`socket/handlers`)
   - Маршрутизация событий → доменные методы; relay сигналинга 1:1; broadcast чата/событий в комнату.
   - 6.1. `join-room`: sanitize имени → лимит → ack `{ selfId, participants[], messages[] }` или `{ ok:false, reason }`; `socket.join`; broadcast `user-joined` + `system-message`.
   - 6.2. Relay сигналинга: `signal-offer` / `signal-answer` / `signal-ice` → адресно `to` с подстановкой `from`.
