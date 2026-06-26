@@ -10,19 +10,26 @@ import type {
   SocketData,
 } from '@video-chat-room/shared';
 
+import { config } from './config.js';
+
 // Express-приложение (раздача статики/health добавляется в 3.3).
 const app = express();
 
 // HTTP-сервер поверх Express — нужен, чтобы Socket.io разделял тот же порт.
 const httpServer = createServer(app);
 
-// Socket.io, типизированный контрактами из packages/shared (CORS добавляется в 3.2).
+// Socket.io, типизированный контрактами из packages/shared. CORS-origin — из env (CLIENT_ORIGIN).
 const io = new Server<
   ClientToServerEvents,
   ServerToClientEvents,
   InterServerEvents,
   SocketData
->(httpServer);
+>(httpServer, {
+  cors: {
+    origin: config.clientOrigin,
+    methods: ['GET', 'POST'],
+  },
+});
 
 io.on('connection', (socket) => {
   // Полноценные обработчики событий — задача 6; пока только лог подключения.
@@ -33,7 +40,8 @@ io.on('connection', (socket) => {
   });
 });
 
-const PORT = 3000;
-httpServer.listen(PORT, () => {
-  console.log(`[server] listening on http://localhost:${PORT}`);
+httpServer.listen(config.port, () => {
+  console.log(
+    `[server] listening on http://localhost:${config.port} (env=${config.nodeEnv})`,
+  );
 });
