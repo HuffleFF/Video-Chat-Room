@@ -75,6 +75,17 @@ export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
       socket.to(roomId).emit('system-message', { id: sys.id, text: sys.text, ts: sys.ts });
     });
 
+    // 6.2 — relay сигналинга 1:1: адресуем получателю `to`, подставляя отправителя `from`.
+    socket.on('signal-offer', ({ to, sdp }) => {
+      io.to(to).emit('signal-offer', { from: socket.id, sdp });
+    });
+    socket.on('signal-answer', ({ to, sdp }) => {
+      io.to(to).emit('signal-answer', { from: socket.id, sdp });
+    });
+    socket.on('signal-ice', ({ to, candidate }) => {
+      io.to(to).emit('signal-ice', { from: socket.id, candidate });
+    });
+
     socket.on('disconnect', () => {
       // Полный выход (broadcast user-left + system) — в 6.5.
       throttles.delete(socket.id);
