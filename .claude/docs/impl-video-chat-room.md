@@ -39,7 +39,7 @@
   - 1.4. Завести `.gitignore`, `.editorconfig`, `README` с командами запуска.
   - _Requirements: раздел 7 (стек), Design: §2 (структура монорепы)_
 
-- [ ] 2. Пакет `packages/shared` — общие типы, события и константы
+- [x] 2. Пакет `packages/shared` — общие типы, события и константы
   - Единый источник истины для контрактов клиент↔сервер.
   - 2.1. `constants.ts`: `MAX_PARTICIPANTS=4`, `MAX_NAME_LEN=30`, `MAX_MESSAGE_LEN` (≈1000), `STUN_URLS`, throttle-параметры.
   - 2.2. `types.ts`: `Participant`, `ChatMessage`, `Room` (концептуально), payload-типы.

@@ -1,4 +1,7 @@
-// Публичный API пакета @video-chat-room/shared.
-// Наполняется в задаче 2 (constants.ts, types.ts, events.ts).
-// Пока пустой re-export, чтобы tsc/project references собирались на этапе каркаса (задача 1).
-export {};
+/**
+ * Публичный API пакета @video-chat-room/shared.
+ * Единый источник истины для контрактов клиент↔сервер: константы, доменные типы, события.
+ */
+export * from './constants.js';
+export * from './types.js';
+export * from './events.js';
