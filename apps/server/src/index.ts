@@ -13,6 +13,8 @@ import type {
 } from '@video-chat-room/shared';
 
 import { config } from './config.js';
+import { RoomManager } from './domain/room-manager.js';
+import { registerSocketHandlers } from './socket/handlers.js';
 
 // Express-приложение (раздача статики/health добавляется в 3.3).
 const app = express();
@@ -52,14 +54,9 @@ app.get('*', (_req, res) => {
   });
 });
 
-io.on('connection', (socket) => {
-  // Полноценные обработчики событий — задача 6; пока только лог подключения.
-  console.log(`[socket] connected: ${socket.id}`);
-
-  socket.on('disconnect', (reason) => {
-    console.log(`[socket] disconnected: ${socket.id} (${reason})`);
-  });
-});
+// Доменный реестр комнат (in-memory) и подписка Socket.io-обработчиков.
+const rooms = new RoomManager();
+registerSocketHandlers(io, rooms);
 
 httpServer.listen(config.port, () => {
   console.log(`[server] listening on http://localhost:${config.port} (env=${config.nodeEnv})`);
