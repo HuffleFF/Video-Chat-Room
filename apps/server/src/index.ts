@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 import { Server } from 'socket.io';
@@ -29,6 +31,27 @@ const io = new Server<
     origin: config.clientOrigin,
     methods: ['GET', 'POST'],
   },
+});
+
+// Путь к собранному клиенту (apps/web/dist) — от расположения этого файла,
+// одинаково из dist (build) и из src (tsx dev): apps/server/{dist|src} → ../../web/dist.
+const serverDir = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(serverDir, '../../web/dist');
+
+// Health-эндпоинт — регистрируем до статики/SPA-фолбэка, чтобы его не перехватил `*`.
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', uptime: process.uptime() });
+});
+
+// Раздача собранного клиента (если он есть — сборка клиента это задача 7).
+app.use(express.static(clientDist));
+
+// SPA-фолбэк: любые прочие GET отдают index.html (клиентский роутинг /room/:roomId).
+// Запросы к /socket.io обрабатывает Socket.io на уровне http-сервера и сюда не попадают.
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(clientDist, 'index.html'), (err) => {
+    if (err) res.status(404).send('Client build not found');
+  });
 });
 
 io.on('connection', (socket) => {
