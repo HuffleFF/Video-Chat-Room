@@ -1,0 +1,21 @@
+import { VideoTile, type VideoTileProps } from './VideoTile';
+
+export interface GridTile extends VideoTileProps {
+  /** Стабильный ключ плитки (socketId участника или 'self'). */
+  id: string;
+}
+
+/**
+ * Адаптивная видеосетка на 1–4 плитки (self + удалённые участники).
+ * 1 участник — на всю ширину; 2–4 — сетка 2×N.
+ */
+export function VideoGrid({ tiles }: { tiles: GridTile[] }) {
+  const columns = tiles.length <= 1 ? 1 : 2;
+  return (
+    <div className="room__grid" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+      {tiles.map(({ id, ...tile }) => (
+        <VideoTile key={id} {...tile} />
+      ))}
+    </div>
+  );
+}

@@ -1,44 +1,11 @@
-import { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
+import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { useRoom } from '../hooks/useRoom';
 
-/** Видеоэлемент, привязанный к MediaStream (вынесется в VideoTile — задача 14). */
-function MediaVideo({ stream, muted }: { stream: MediaStream | null; muted: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (el && el.srcObject !== stream) el.srcObject = stream;
-  }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted={muted} className="tile__video" />;
-}
-
-interface TileProps {
-  name: string;
-  stream: MediaStream | null;
-  micEnabled: boolean;
-  cameraEnabled: boolean;
-  muted: boolean;
-}
-
-function Tile({ name, stream, micEnabled, cameraEnabled, muted }: TileProps) {
-  return (
-    <div className="tile">
-      {cameraEnabled && stream ? (
-        <MediaVideo stream={stream} muted={muted} />
-      ) : (
-        <div className="tile__placeholder">{name.charAt(0).toUpperCase()}</div>
-      )}
-      <div className="tile__label">
-        {!micEnabled && <span aria-label="микрофон выключен">🔇</span>} {name}
-      </div>
-    </div>
-  );
-}
-
-/** Экран активного звонка: оркестрация через useRoom + минимальная сетка/контролы. */
+/** Экран активного звонка: оркестрация через useRoom + видеосетка и контролы. */
 export function RoomCall({ roomId, displayName }: { roomId: string; displayName: string }) {
   const navigate = useNavigate();
   const { connectionState, joinError, selfId, localMedia, peers } = useRoom(roomId, displayName);
@@ -81,31 +48,31 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     void navigator.clipboard?.writeText(window.location.href);
   };
 
+  const tiles: GridTile[] = [
+    {
+      id: selfId,
+      name: `${displayName} (вы)`,
+      stream: localMedia.stream,
+      micEnabled: localMedia.micEnabled,
+      cameraEnabled: localMedia.cameraEnabled,
+      isSelf: true,
+    },
+    ...peers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      stream: p.stream,
+      micEnabled: p.micEnabled,
+      cameraEnabled: p.cameraEnabled,
+    })),
+  ];
+
   return (
     <div className="room">
       <header className="room__header">
         Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
       </header>
 
-      <div className="room__grid">
-        <Tile
-          name={`${displayName} (вы)`}
-          stream={localMedia.stream}
-          micEnabled={localMedia.micEnabled}
-          cameraEnabled={localMedia.cameraEnabled}
-          muted
-        />
-        {peers.map((p) => (
-          <Tile
-            key={p.id}
-            name={p.name}
-            stream={p.stream}
-            micEnabled={p.micEnabled}
-            cameraEnabled={p.cameraEnabled}
-            muted={false}
-          />
-        ))}
-      </div>
+      <VideoGrid tiles={tiles} />
 
       <div className="room__controls">
         <button onClick={localMedia.toggleMic}>
