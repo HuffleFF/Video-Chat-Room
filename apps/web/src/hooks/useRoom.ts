@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { JoinErrorReason } from '@video-chat-room/shared';
+import type { ChatMessage, JoinErrorReason } from '@video-chat-room/shared';
 
 import { SocketClient, type ConnectionState } from '../signaling/socketClient';
 import { PeerConnectionManager } from '../webrtc/PeerConnectionManager';
 
+import { useChat } from './useChat';
 import { useLocalMedia, type LocalMedia } from './useLocalMedia';
 import { usePeers, type RemotePeer } from './usePeers';
 
@@ -16,6 +17,8 @@ export interface UseRoomResult {
   selfId: string | null;
   localMedia: LocalMedia;
   peers: RemotePeer[];
+  chatMessages: ChatMessage[];
+  sendChat: (text: string) => void;
 }
 
 /**
@@ -30,6 +33,7 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
   const socket = client.socket;
 
   const { peers, reset: resetPeers, setRemoteStream } = usePeers(socket);
+  const { messages: chatMessages, send: sendChat, reset: resetChat } = useChat(socket);
 
   const pcmRef = useRef<PeerConnectionManager | null>(null);
   pcmRef.current ??= new PeerConnectionManager({ socket, onRemoteStream: setRemoteStream });
@@ -75,6 +79,7 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
         }
         setSelfId(ack.selfId);
         resetPeers(ack.participants);
+        resetChat(ack.messages);
         pcm.start(localMedia.stream);
         // Начальный media-state: фактическое состояние устройств после getUserMedia.
         socket.emit('media-state', {
@@ -92,6 +97,7 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
     socket,
     pcm,
     resetPeers,
+    resetChat,
     roomId,
     displayName,
     localMedia.stream,
@@ -99,5 +105,5 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
     localMedia.cameraEnabled,
   ]);
 
-  return { connectionState, joinError, selfId, localMedia, peers };
+  return { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat };
 }
