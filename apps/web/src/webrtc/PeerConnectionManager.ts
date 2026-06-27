@@ -1,5 +1,8 @@
 import type {
   IceCandidate,
+  SignalAnswerPayloadS2C,
+  SignalIcePayloadS2C,
+  SignalOfferPayloadS2C,
   UserJoinedPayloadS2C,
   UserLeftPayloadS2C,
 } from '@video-chat-room/shared';
@@ -28,6 +31,8 @@ export class PeerConnectionManager {
   private readonly peers = new Map<string, RTCPeerConnection>();
   /** Зарезервированный видео-sender на пира — для replaceTrack без ренеготиации (задача 11.4). */
   private readonly videoSenders = new Map<string, RTCRtpSender>();
+  /** ICE-кандидаты, пришедшие до setRemoteDescription — применяем после. */
+  private readonly pendingIce = new Map<string, IceCandidate[]>();
   private localStream: MediaStream | null = null;
 
   constructor(options: PeerConnectionManagerOptions) {
@@ -41,12 +46,18 @@ export class PeerConnectionManager {
     this.localStream = localStream;
     this.socket.on('user-joined', this.handleUserJoined);
     this.socket.on('user-left', this.handleUserLeft);
+    this.socket.on('signal-offer', this.handleOffer);
+    this.socket.on('signal-answer', this.handleAnswer);
+    this.socket.on('signal-ice', this.handleIce);
   }
 
   /** Остановить: отписаться и закрыть все соединения. */
   stop(): void {
     this.socket.off('user-joined', this.handleUserJoined);
     this.socket.off('user-left', this.handleUserLeft);
+    this.socket.off('signal-offer', this.handleOffer);
+    this.socket.off('signal-answer', this.handleAnswer);
+    this.socket.off('signal-ice', this.handleIce);
     for (const peerId of [...this.peers.keys()]) this.closePeer(peerId);
   }
 
@@ -99,6 +110,7 @@ export class PeerConnectionManager {
     pc.close();
     this.peers.delete(peerId);
     this.videoSenders.delete(peerId);
+    this.pendingIce.delete(peerId);
     this.onRemoteStream(peerId, null);
   }
 
@@ -129,4 +141,65 @@ export class PeerConnectionManager {
   private readonly handleUserLeft = (info: UserLeftPayloadS2C): void => {
     this.closePeer(info.id);
   };
+
+  /** Входящий оффер: я «новичок» в этой паре — создаю соединение и отвечаю (createAnswer). */
+  private readonly handleOffer = async (payload: SignalOfferPayloadS2C): Promise<void> => {
+    const pc = this.peers.get(payload.from) ?? this.createPeer(payload.from);
+    try {
+      await pc.setRemoteDescription(payload.sdp);
+      await this.flushIce(payload.from);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      this.socket.emit('signal-answer', {
+        to: payload.from,
+        sdp: { type: answer.type, sdp: answer.sdp },
+      });
+    } catch (err) {
+      console.warn(`[pcm] handleOffer от ${payload.from} не удался`, err);
+    }
+  };
+
+  /** Входящий ответ на мой оффер: фиксируем remote SDP. */
+  private readonly handleAnswer = async (payload: SignalAnswerPayloadS2C): Promise<void> => {
+    const pc = this.peers.get(payload.from);
+    if (!pc) return;
+    try {
+      await pc.setRemoteDescription(payload.sdp);
+      await this.flushIce(payload.from);
+    } catch (err) {
+      console.warn(`[pcm] handleAnswer от ${payload.from} не удался`, err);
+    }
+  };
+
+  /** Входящий ICE-кандидат: применяем сразу или откладываем до setRemoteDescription. */
+  private readonly handleIce = async (payload: SignalIcePayloadS2C): Promise<void> => {
+    const pc = this.peers.get(payload.from);
+    if (!pc) return;
+    if (!pc.remoteDescription) {
+      const list = this.pendingIce.get(payload.from) ?? [];
+      list.push(payload.candidate);
+      this.pendingIce.set(payload.from, list);
+      return;
+    }
+    try {
+      await pc.addIceCandidate(payload.candidate);
+    } catch (err) {
+      console.warn(`[pcm] addIceCandidate (${payload.from}) не удался`, err);
+    }
+  };
+
+  /** Применить отложенные ICE-кандидаты после установки remote SDP. */
+  private async flushIce(peerId: string): Promise<void> {
+    const pc = this.peers.get(peerId);
+    const list = this.pendingIce.get(peerId);
+    if (!pc || !list) return;
+    this.pendingIce.delete(peerId);
+    for (const candidate of list) {
+      try {
+        await pc.addIceCandidate(candidate);
+      } catch (err) {
+        console.warn(`[pcm] отложенный addIceCandidate (${peerId}) не удался`, err);
+      }
+    }
+  }
 }
