@@ -102,7 +102,7 @@
 
 ## Блок D. Медиа и WebRTC
 
-- [ ] 10. `useLocalMedia` — локальные камера/микрофон
+- [x] 10. `useLocalMedia` — локальные камера/микрофон
   - 10.1. `getUserMedia({audio,video})`; медиа включены по умолчанию.
   - 10.2. Тумблер микрофона: `audioTrack.enabled = false/true` + emit `media-state`.
   - 10.3. Тумблер камеры: `videoTrack.stop()` + `replaceTrack(null)` (выкл) / новый `getUserMedia` + `replaceTrack` (вкл) — освобождение устройства.

@@ -19,7 +19,7 @@ export interface UseLocalMediaOptions {
   onMediaState?: (flags: MediaFlags) => void;
   /**
    * Вызывается при смене локального видеотрека (новый трек при включении камеры,
-   * null при выключении). PeerConnectionManager (задача 11) делает replaceTrack.
+   * null при выключении/потере). PeerConnectionManager (задача 11) делает replaceTrack.
    */
   onVideoTrackChanged?: (track: MediaStreamTrack | null) => void;
 }
@@ -39,8 +39,6 @@ export interface LocalMedia {
  * Медиа включены по умолчанию; тумблеры меняют состояние и шлют media-state.
  */
 export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
-  const { onMediaState, onVideoTrackChanged } = options;
-
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [micEnabled, setMicEnabled] = useState(false);
@@ -59,9 +57,41 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     setCameraEnabled(v);
   }, []);
 
+  // Колбэки потребителя держим в рефах — обработчики/тумблеры остаются стабильными.
+  const onMediaStateRef = useRef(options.onMediaState);
+  const onVideoTrackChangedRef = useRef(options.onVideoTrackChanged);
+  useEffect(() => {
+    onMediaStateRef.current = options.onMediaState;
+    onVideoTrackChangedRef.current = options.onVideoTrackChanged;
+  });
+
   const emitMediaState = useCallback(() => {
-    onMediaState?.({ micEnabled: micRef.current, cameraEnabled: camRef.current });
-  }, [onMediaState]);
+    onMediaStateRef.current?.({ micEnabled: micRef.current, cameraEnabled: camRef.current });
+  }, []);
+  const notifyVideoTrack = useCallback((track: MediaStreamTrack | null) => {
+    onVideoTrackChangedRef.current?.(track);
+  }, []);
+
+  // 10.5 — потеря устройства: трек завершился сам (выдернули камеру, отозвали доступ).
+  const wireEnded = useCallback(
+    (track: MediaStreamTrack) => {
+      track.addEventListener(
+        'ended',
+        () => {
+          if (track.kind === 'video') {
+            streamRef.current?.removeTrack(track);
+            notifyVideoTrack(null);
+            applyCam(false);
+          } else {
+            applyMic(false);
+          }
+          emitMediaState();
+        },
+        { once: true },
+      );
+    },
+    [applyCam, applyMic, emitMediaState, notifyVideoTrack],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +106,7 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
         }
         streamRef.current = media;
         setStream(media);
+        media.getTracks().forEach(wireEnded);
         applyMic(true);
         applyCam(true);
         // media-state не шлём здесь: начальное состояние отправляет потребитель после join.
@@ -93,6 +124,7 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
           }
           streamRef.current = audioOnly;
           setStream(audioOnly);
+          audioOnly.getTracks().forEach(wireEnded);
           applyMic(true);
           applyCam(false);
           setError('novideo');
@@ -112,7 +144,7 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [applyMic, applyCam]);
+  }, [applyMic, applyCam, wireEnded]);
 
   // 10.2 — микрофон: дешёвый тумблер через enabled (трек/устройство не освобождаем).
   const toggleMic = useCallback((): void => {
@@ -133,7 +165,7 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
         videoTrack.stop();
         streamRef.current?.removeTrack(videoTrack);
       }
-      onVideoTrackChanged?.(null);
+      notifyVideoTrack(null);
       applyCam(false);
       emitMediaState();
       return;
@@ -150,13 +182,14 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
         streamRef.current = media;
         setStream(media);
       }
-      onVideoTrackChanged?.(newTrack);
+      wireEnded(newTrack);
+      notifyVideoTrack(newTrack);
       applyCam(true);
       emitMediaState();
     } catch {
       setError('other');
     }
-  }, [onVideoTrackChanged, applyCam, emitMediaState]);
+  }, [applyCam, emitMediaState, notifyVideoTrack, wireEnded]);
 
   return { stream, micEnabled, cameraEnabled, error, toggleMic, toggleCamera };
 }
