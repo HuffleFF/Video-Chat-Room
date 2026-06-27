@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
+import { ChatPanel } from '../components/ChatPanel';
 import { ControlBar } from '../components/ControlBar';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { useRoom } from '../hooks/useRoom';
@@ -9,7 +10,10 @@ import { useRoom } from '../hooks/useRoom';
 /** Экран активного звонка: оркестрация через useRoom + видеосетка и контролы. */
 export function RoomCall({ roomId, displayName }: { roomId: string; displayName: string }) {
   const navigate = useNavigate();
-  const { connectionState, joinError, selfId, localMedia, peers } = useRoom(roomId, displayName);
+  const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat } = useRoom(
+    roomId,
+    displayName,
+  );
 
   if (joinError === 'ROOM_FULL') {
     return (
@@ -65,19 +69,23 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
 
   return (
     <div className="room">
-      <header className="room__header">
-        Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
-      </header>
+      <div className="room__main">
+        <header className="room__header">
+          Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
+        </header>
 
-      <VideoGrid tiles={tiles} />
+        <VideoGrid tiles={tiles} />
 
-      <ControlBar
-        micEnabled={localMedia.micEnabled}
-        cameraEnabled={localMedia.cameraEnabled}
-        onToggleMic={localMedia.toggleMic}
-        onToggleCamera={() => void localMedia.toggleCamera()}
-        onLeave={() => navigate('/')}
-      />
+        <ControlBar
+          micEnabled={localMedia.micEnabled}
+          cameraEnabled={localMedia.cameraEnabled}
+          onToggleMic={localMedia.toggleMic}
+          onToggleCamera={() => void localMedia.toggleCamera()}
+          onLeave={() => navigate('/')}
+        />
+      </div>
+
+      <ChatPanel messages={chatMessages} onSend={sendChat} />
     </div>
   );
 }
