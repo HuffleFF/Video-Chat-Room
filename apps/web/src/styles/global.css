@@ -287,6 +287,21 @@ a {
   word-break: break-word;
 }
 
+.chat__time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat__author {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.chat__msg--system {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .chat__form {
   display: flex;
   gap: 8px;

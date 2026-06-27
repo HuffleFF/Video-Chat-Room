@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { MAX_MESSAGE_LEN, type ChatMessage } from '@video-chat-room/shared';
 
+import { formatTime } from '../lib/time-format';
+
 export interface ChatPanelProps {
   messages: ChatMessage[];
   onSend: (text: string) => void;
@@ -29,11 +31,21 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
   return (
     <aside className="chat">
       <div className="chat__messages" ref={listRef}>
-        {messages.map((m) => (
-          <div key={m.id} className="chat__msg">
-            {m.kind === 'system' ? m.text : `${m.authorName ?? ''}: ${m.text}`}
-          </div>
-        ))}
+        {messages.map((m) =>
+          m.kind === 'system' ? (
+            // Системное сообщение (вход/выход) — только текст, без авторства.
+            <div key={m.id} className="chat__msg chat__msg--system">
+              <span className="chat__time">{formatTime(m.ts)}</span> {m.text}
+            </div>
+          ) : (
+            // Пользовательское сообщение. Текст рендерится как текст (React экранирует),
+            // без dangerouslySetInnerHTML (TDD §10, F-39).
+            <div key={m.id} className="chat__msg">
+              <span className="chat__time">{formatTime(m.ts)}</span>{' '}
+              <span className="chat__author">{m.authorName}</span>: {m.text}
+            </div>
+          ),
+        )}
       </div>
       <form className="chat__form" onSubmit={handleSubmit}>
         <input
