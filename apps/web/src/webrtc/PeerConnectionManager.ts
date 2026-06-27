@@ -102,9 +102,28 @@ export class PeerConnectionManager {
     this.onRemoteStream(peerId, null);
   }
 
+  /**
+   * Правило инициатора (TDD §3): новичок присоединился ПОСЛЕ меня → я «ранний» и
+   * создаю ему оффер. Новичок при join видит меня в списке участников и только отвечает.
+   * Так на пару приходится ровно один инициатор — glare/двойных офферов не возникает.
+   */
+  private async makeOffer(peerId: string): Promise<void> {
+    const pc = this.createPeer(peerId);
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      this.socket.emit('signal-offer', {
+        to: peerId,
+        sdp: { type: offer.type, sdp: offer.sdp },
+      });
+    } catch (err) {
+      // 11.5: не валим приложение — эта пара просто не соединится.
+      console.warn(`[pcm] makeOffer → ${peerId} не удался`, err);
+    }
+  }
+
   private readonly handleUserJoined = (info: UserJoinedPayloadS2C): void => {
-    // Создание оффера новичку (правило инициатора) — в 11.2; пока готовим соединение.
-    this.createPeer(info.id);
+    void this.makeOffer(info.id);
   };
 
   private readonly handleUserLeft = (info: UserLeftPayloadS2C): void => {
