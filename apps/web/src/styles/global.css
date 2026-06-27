@@ -173,6 +173,24 @@ a {
   object-fit: cover;
 }
 
+/* Своя камера — зеркально, как привычно в видеочатах. */
+.tile__video--self {
+  transform: scaleX(-1);
+}
+
+.tile__silhouette {
+  width: 64px;
+  height: 64px;
+  color: var(--muted);
+}
+
+.tile__mic-off {
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+  flex: none;
+}
+
 .tile__placeholder {
   width: 72px;
   height: 72px;
@@ -189,6 +207,9 @@ a {
   position: absolute;
   left: 10px;
   bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 8px;
   background: rgba(0, 0, 0, 0.55);
   border-radius: 6px;
