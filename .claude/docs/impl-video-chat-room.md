@@ -126,7 +126,7 @@
 
 ## Блок E. UI комнаты
 
-- [ ] 13. `RoomScreen` + оркестрация хуков
+- [x] 13. `RoomScreen` + оркестрация хуков
   - Композиция `VideoGrid` + `ControlBar` + `ChatPanel`/`ParticipantList`; подключение `useRoom`/`useLocalMedia`/`usePeers`/`useChat`.
   - _Requirements: US-6, US-8, US-9, F-07, Design: §4 (RoomScreen)_
 
