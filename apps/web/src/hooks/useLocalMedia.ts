@@ -5,6 +5,15 @@ import type { MediaFlags } from '@video-chat-room/shared';
 /** Категория ошибки доступа к медиаустройствам (для понятного UX). */
 export type LocalMediaError = 'denied' | 'notfound' | 'novideo' | 'other';
 
+/** Сопоставить ошибку getUserMedia с понятной причиной (DOMException.name). */
+function classifyMediaError(err: unknown): LocalMediaError {
+  if (err instanceof DOMException) {
+    if (err.name === 'NotAllowedError' || err.name === 'SecurityError') return 'denied';
+    if (err.name === 'NotFoundError' || err.name === 'OverconstrainedError') return 'notfound';
+  }
+  return 'other';
+}
+
 export interface UseLocalMediaOptions {
   /** Вызывается при изменении флагов — потребитель шлёт media-state на сервер. */
   onMediaState?: (flags: MediaFlags) => void;
@@ -58,6 +67,7 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     let cancelled = false;
 
     void (async () => {
+      // 1) пытаемся получить и камеру, и микрофон.
       try {
         const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
         if (cancelled) {
@@ -68,11 +78,32 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
         setStream(media);
         applyMic(true);
         applyCam(true);
-        // media-state не шлём: сервер по умолчанию ставит оба флага true при join.
-      } catch {
+        // media-state не шлём здесь: начальное состояние отправляет потребитель после join.
+        return;
+      } catch (fullErr) {
         if (cancelled) return;
-        // Детализация причины и fallback (остаёмся в комнате) — в 10.4.
-        setError('other');
+
+        // 2) fallback: только микрофон (камера могла быть запрещена/отсутствовать) —
+        //    остаёмся в комнате с выключенной камерой (PRD US-12, F-33).
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (cancelled) {
+            audioOnly.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          streamRef.current = audioOnly;
+          setStream(audioOnly);
+          applyMic(true);
+          applyCam(false);
+          setError('novideo');
+          return;
+        } catch {
+          if (cancelled) return;
+          // 3) доступа нет вовсе — остаёмся в комнате без устройств.
+          applyMic(false);
+          applyCam(false);
+          setError(classifyMediaError(fullErr));
+        }
       }
     })();
 
