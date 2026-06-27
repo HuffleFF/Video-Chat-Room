@@ -37,7 +37,7 @@ function toPeer(p: ParticipantInfo, prev?: RemotePeer): RemotePeer {
   };
 }
 
-function peersReducer(state: PeersState, action: PeersAction): PeersState {
+export function peersReducer(state: PeersState, action: PeersAction): PeersState {
   switch (action.type) {
     case 'reset': {
       // Начальный состав из ack join-room (существующие участники).
