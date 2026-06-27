@@ -61,6 +61,19 @@ export class PeerConnectionManager {
     for (const peerId of [...this.peers.keys()]) this.closePeer(peerId);
   }
 
+  /**
+   * Подменить локальный видеотрек у всех пиров (тумблер камеры — useLocalMedia.onVideoTrackChanged).
+   * Видео-sender зарезервирован при создании пира, поэтому ренеготиация не требуется.
+   * `null` — камера выключена; новый трек — включена.
+   */
+  replaceVideoTrack(track: MediaStreamTrack | null): void {
+    for (const sender of this.videoSenders.values()) {
+      void sender.replaceTrack(track).catch((err) => {
+        console.warn('[pcm] replaceTrack не удался', err);
+      });
+    }
+  }
+
   // ───────────────────────── внутреннее ─────────────────────────
 
   /** Создать RTCPeerConnection: добавить локальные треки, зарезервировать видео-sender, навесить хендлеры. */
