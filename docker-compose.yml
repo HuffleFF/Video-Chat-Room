@@ -1,0 +1,32 @@
+services:
+  # Один контейнер: Node раздаёт собранный клиент и поднимает Socket.io.
+  app:
+    build: .
+    image: video-chat-room
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - CLIENT_ORIGIN=${CLIENT_ORIGIN:-*}
+    ports:
+      - '3000:3000'
+    restart: unless-stopped
+
+  # Опциональный reverse-proxy с авто-HTTPS/WSS (Let's Encrypt).
+  # Запуск с TLS:  docker compose --profile tls up -d
+  # Не забудьте указать домен в docker/Caddyfile.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ['tls']
+    depends_on: [app]
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

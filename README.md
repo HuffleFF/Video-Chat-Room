@@ -49,6 +49,38 @@ npm install
 npm run dev --workspace @video-chat-room/server
 ```
 
+## Тесты
+
+```bash
+npm test                                  # unit (сервер + клиент)
+npm run test:coverage -w @video-chat-room/server   # покрытие домена
+# E2E (нужны браузеры Playwright и собранный проект):
+npm run build && npx playwright install chromium
+npm run e2e --workspace @video-chat-room/web
+```
+
+## Деплой (Docker)
+
+Один контейнер: Node раздаёт собранный клиент и поднимает Socket.io ([Dockerfile](Dockerfile), multi-stage).
+
+```bash
+docker build -t video-chat-room .
+docker run -p 3000:3000 -e NODE_ENV=production video-chat-room
+# или через compose:
+docker compose up -d --build
+```
+
+**Переменные окружения** (см. [.env.example](.env.example)): `PORT`, `NODE_ENV`, `CLIENT_ORIGIN`. STUN для клиента берётся из `packages/shared` (переопределяется `VITE_STUN_URLS` на этапе сборки).
+
+**HTTPS/WSS обязателен в проде** (`getUserMedia`/WebRTC работают только в защищённом контексте). TLS терминируется на reverse-proxy — в комплекте профиль с авто-сертификатом Caddy:
+
+```bash
+# укажите домен в docker/Caddyfile, затем:
+docker compose --profile tls up -d --build
+```
+
+В dev защищённый контекст обеспечивает `localhost` — отдельный TLS не нужен.
+
 ## Статус
 
-Каркас монорепы и тулинг (задача 1 плана). Прикладной код добавляется по [Implementation Plan](.claude/docs/impl-video-chat-room.md): `packages/shared` → сервер → клиент → медиа/WebRTC → UI → тесты → деплой.
+Реализация завершена по [Implementation Plan](.claude/docs/impl-video-chat-room.md) (задачи 1–22): монорепа → сервер (комнаты, сигналинг, чат) → клиент (React/Vite) → WebRTC mesh → UI → тесты (unit + integration + E2E) → Docker.

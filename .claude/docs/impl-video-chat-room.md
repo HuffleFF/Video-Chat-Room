@@ -178,7 +178,7 @@
 
 ## Блок H. Деплой
 
-- [ ] 22. Docker и конфигурация деплоя
+- [x] 22. Docker и конфигурация деплоя
   - 22.1. Multi-stage Dockerfile: `vite build` клиента → `dist`; сборка сервера; финальный образ — Node раздаёт статику + Socket.io.
   - 22.2. Env-конфиг: `PORT`, `CLIENT_ORIGIN`, `STUN_URLS`, `NODE_ENV`.
   - 22.3. HTTPS/WSS: терминация TLS (reverse-proxy Caddy/nginx или на Node); dev на `localhost`.

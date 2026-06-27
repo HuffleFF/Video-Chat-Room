@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+dist
+**/dist
+*.tsbuildinfo
+.git
+.gitignore
+.claude
+**/*.log
+coverage
+apps/web/test-results
+apps/web/playwright-report
+.env
+.env.*
+!.env.example
