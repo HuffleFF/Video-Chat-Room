@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
+import { ControlBar } from '../components/ControlBar';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { useRoom } from '../hooks/useRoom';
 
@@ -44,10 +45,6 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     );
   }
 
-  const copyLink = (): void => {
-    void navigator.clipboard?.writeText(window.location.href);
-  };
-
   const tiles: GridTile[] = [
     {
       id: selfId,
@@ -74,18 +71,13 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
 
       <VideoGrid tiles={tiles} />
 
-      <div className="room__controls">
-        <button onClick={localMedia.toggleMic}>
-          {localMedia.micEnabled ? 'Выключить микрофон' : 'Включить микрофон'}
-        </button>
-        <button onClick={() => void localMedia.toggleCamera()}>
-          {localMedia.cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}
-        </button>
-        <button onClick={copyLink}>Копировать ссылку</button>
-        <button className="room__leave" onClick={() => navigate('/')}>
-          Выйти
-        </button>
-      </div>
+      <ControlBar
+        micEnabled={localMedia.micEnabled}
+        cameraEnabled={localMedia.cameraEnabled}
+        onToggleMic={localMedia.toggleMic}
+        onToggleCamera={() => void localMedia.toggleCamera()}
+        onLeave={() => navigate('/')}
+      />
     </div>
   );
 }
