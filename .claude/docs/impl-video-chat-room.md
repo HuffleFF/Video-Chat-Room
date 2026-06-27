@@ -172,7 +172,7 @@
   - 20.2. Integration-харнесс на `socket.io-client`: join→ack, 5-й→`ROOM_FULL`, гонка двоих за 1 слот, chat broadcast, `media-state`, disconnect→`user-left`+system, удаление комнаты.
   - _Requirements: US-5, US-8, US-9, US-10, Design: §11_
 
-- [ ] 21. E2E-тесты (Playwright, мульти-контекст)
+- [x] 21. E2E-тесты (Playwright, мульти-контекст)
   - Фейковые устройства (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`): сетка 2×2, чат у всех, тумблеры микрофона/камеры меняют индикаторы, «Комната заполнена», выход убирает плитку, поздний вход видит историю.
   - _Requirements: US-5..US-10, Design: §11 (E2E)_
 
