@@ -14,11 +14,11 @@ export class ChatThrottle {
   private lastConsume = Number.NEGATIVE_INFINITY;
 
   constructor(
-    private readonly capacity = CHAT_THROTTLE.capacity,
-    private readonly refillTokens = CHAT_THROTTLE.refillTokens,
-    private readonly refillIntervalMs = CHAT_THROTTLE.refillIntervalMs,
-    private readonly minIntervalMs = CHAT_THROTTLE.minIntervalMs,
-    now = Date.now(),
+    private readonly capacity: number = CHAT_THROTTLE.capacity,
+    private readonly refillTokens: number = CHAT_THROTTLE.refillTokens,
+    private readonly refillIntervalMs: number = CHAT_THROTTLE.refillIntervalMs,
+    private readonly minIntervalMs: number = CHAT_THROTTLE.minIntervalMs,
+    now: number = Date.now(),
   ) {
     this.tokens = capacity;
     this.lastRefill = now;
