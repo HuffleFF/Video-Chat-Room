@@ -8,6 +8,11 @@ export type LocalMediaError = 'denied' | 'notfound' | 'novideo' | 'other';
 export interface UseLocalMediaOptions {
   /** Вызывается при изменении флагов — потребитель шлёт media-state на сервер. */
   onMediaState?: (flags: MediaFlags) => void;
+  /**
+   * Вызывается при смене локального видеотрека (новый трек при включении камеры,
+   * null при выключении). PeerConnectionManager (задача 11) делает replaceTrack.
+   */
+  onVideoTrackChanged?: (track: MediaStreamTrack | null) => void;
 }
 
 export interface LocalMedia {
@@ -25,7 +30,7 @@ export interface LocalMedia {
  * Медиа включены по умолчанию; тумблеры меняют состояние и шлют media-state.
  */
 export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
-  const { onMediaState } = options;
+  const { onMediaState, onVideoTrackChanged } = options;
 
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -88,8 +93,39 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     emitMediaState();
   }, [applyMic, emitMediaState]);
 
-  // Заглушка камеры — реализуется в 10.3.
-  const toggleCamera = useCallback(async (): Promise<void> => {}, []);
+  // 10.3 — камера: при выключении ОСВОБОЖДАЕМ устройство (stop + replaceTrack(null)),
+  // чтобы гасла лампочка; при включении заново берём камеру и подменяем трек у пиров.
+  const toggleCamera = useCallback(async (): Promise<void> => {
+    if (camRef.current) {
+      const videoTrack = streamRef.current?.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.stop();
+        streamRef.current?.removeTrack(videoTrack);
+      }
+      onVideoTrackChanged?.(null);
+      applyCam(false);
+      emitMediaState();
+      return;
+    }
+
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ video: true });
+      const newTrack = media.getVideoTracks()[0];
+      if (!newTrack) return;
+
+      if (streamRef.current) {
+        streamRef.current.addTrack(newTrack);
+      } else {
+        streamRef.current = media;
+        setStream(media);
+      }
+      onVideoTrackChanged?.(newTrack);
+      applyCam(true);
+      emitMediaState();
+    } catch {
+      setError('other');
+    }
+  }, [onVideoTrackChanged, applyCam, emitMediaState]);
 
   return { stream, micEnabled, cameraEnabled, error, toggleMic, toggleCamera };
 }
