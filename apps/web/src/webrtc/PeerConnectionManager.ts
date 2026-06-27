@@ -1,0 +1,113 @@
+import type {
+  IceCandidate,
+  UserJoinedPayloadS2C,
+  UserLeftPayloadS2C,
+} from '@video-chat-room/shared';
+
+import type { AppSocket } from '../signaling/socketClient';
+
+import { getIceServers } from './iceConfig';
+
+export interface PeerConnectionManagerOptions {
+  socket: AppSocket;
+  /** Удалённый поток пира (или null, если соединение закрылось). */
+  onRemoteStream: (peerId: string, stream: MediaStream | null) => void;
+  iceServers?: RTCIceServer[];
+}
+
+/**
+ * Менеджер mesh из RTCPeerConnection: по одному соединению на удалённого пира (TDD §3, §6, §7.1).
+ * Сам подписывается на сигнальные события сокета; потребитель даёт локальный поток и колбэк
+ * удалённых потоков. Trickle ICE и SDP идут через socketClient.
+ */
+export class PeerConnectionManager {
+  private readonly socket: AppSocket;
+  private readonly onRemoteStream: (peerId: string, stream: MediaStream | null) => void;
+  private readonly config: RTCConfiguration;
+
+  private readonly peers = new Map<string, RTCPeerConnection>();
+  /** Зарезервированный видео-sender на пира — для replaceTrack без ренеготиации (задача 11.4). */
+  private readonly videoSenders = new Map<string, RTCRtpSender>();
+  private localStream: MediaStream | null = null;
+
+  constructor(options: PeerConnectionManagerOptions) {
+    this.socket = options.socket;
+    this.onRemoteStream = options.onRemoteStream;
+    this.config = { iceServers: options.iceServers ?? getIceServers() };
+  }
+
+  /** Начать работу: запомнить локальный поток и подписаться на события комнаты. */
+  start(localStream: MediaStream | null): void {
+    this.localStream = localStream;
+    this.socket.on('user-joined', this.handleUserJoined);
+    this.socket.on('user-left', this.handleUserLeft);
+  }
+
+  /** Остановить: отписаться и закрыть все соединения. */
+  stop(): void {
+    this.socket.off('user-joined', this.handleUserJoined);
+    this.socket.off('user-left', this.handleUserLeft);
+    for (const peerId of [...this.peers.keys()]) this.closePeer(peerId);
+  }
+
+  // ───────────────────────── внутреннее ─────────────────────────
+
+  /** Создать RTCPeerConnection: добавить локальные треки, зарезервировать видео-sender, навесить хендлеры. */
+  private createPeer(peerId: string): RTCPeerConnection {
+    const pc = new RTCPeerConnection(this.config);
+
+    const audioTrack = this.localStream?.getAudioTracks()[0];
+    if (audioTrack && this.localStream) pc.addTrack(audioTrack, this.localStream);
+
+    // Видео-sender резервируем всегда (даже если камера сейчас выключена),
+    // чтобы позже делать replaceTrack без ренеготиации.
+    const videoTrack = this.localStream?.getVideoTracks()[0] ?? null;
+    const videoTransceiver = pc.addTransceiver(videoTrack ?? 'video', {
+      direction: 'sendrecv',
+      streams: this.localStream ? [this.localStream] : [],
+    });
+    this.videoSenders.set(peerId, videoTransceiver.sender);
+
+    // Trickle ICE: локальные кандидаты адресно отправляем пиру (детали — 11.3).
+    pc.onicecandidate = (e) => {
+      if (!e.candidate) return;
+      const c = e.candidate;
+      const candidate: IceCandidate = {
+        candidate: c.candidate,
+        sdpMid: c.sdpMid,
+        sdpMLineIndex: c.sdpMLineIndex,
+        usernameFragment: c.usernameFragment,
+      };
+      this.socket.emit('signal-ice', { to: peerId, candidate });
+    };
+
+    // Удалённый поток → в UI (11.4).
+    pc.ontrack = (e) => {
+      this.onRemoteStream(peerId, e.streams[0] ?? null);
+    };
+
+    this.peers.set(peerId, pc);
+    return pc;
+  }
+
+  /** Закрыть соединение с пиром и освободить ресурсы. */
+  private closePeer(peerId: string): void {
+    const pc = this.peers.get(peerId);
+    if (!pc) return;
+    pc.onicecandidate = null;
+    pc.ontrack = null;
+    pc.close();
+    this.peers.delete(peerId);
+    this.videoSenders.delete(peerId);
+    this.onRemoteStream(peerId, null);
+  }
+
+  private readonly handleUserJoined = (info: UserJoinedPayloadS2C): void => {
+    // Создание оффера новичку (правило инициатора) — в 11.2; пока готовим соединение.
+    this.createPeer(info.id);
+  };
+
+  private readonly handleUserLeft = (info: UserLeftPayloadS2C): void => {
+    this.closePeer(info.id);
+  };
+}
