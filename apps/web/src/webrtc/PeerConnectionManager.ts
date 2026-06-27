@@ -110,6 +110,16 @@ export class PeerConnectionManager {
       this.onRemoteStream(peerId, e.streams[0] ?? null);
     };
 
+    // 11.5 — строгий NAT / недоступный STUN: эта пара не соединится, но приложение
+    // не падает, и остальные соединения (каждое — отдельный RTCPeerConnection) работают.
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') {
+        console.warn(
+          `[pcm] ICE с ${peerId} не установлен (строгий NAT / STUN недоступен); остальные пары не затронуты`,
+        );
+      }
+    };
+
     this.peers.set(peerId, pc);
     return pc;
   }
@@ -120,6 +130,7 @@ export class PeerConnectionManager {
     if (!pc) return;
     pc.onicecandidate = null;
     pc.ontrack = null;
+    pc.oniceconnectionstatechange = null;
     pc.close();
     this.peers.delete(peerId);
     this.videoSenders.delete(peerId);

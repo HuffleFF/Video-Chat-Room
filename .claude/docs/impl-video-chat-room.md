@@ -110,7 +110,7 @@
   - 10.5. `track.onended` (потеря устройства) → флаг в `false` + `media-state`.
   - _Requirements: US-6, US-7, US-12, F-06, F-09/F-10, п.13/14/19/20, F-33, Design: §7.3_
 
-- [ ] 11. `PeerConnectionManager` — mesh из RTCPeerConnection
+- [x] 11. `PeerConnectionManager` — mesh из RTCPeerConnection
   - По одному `RTCPeerConnection` на удалённого пира.
   - 11.1. Конфиг ICE (Google STUN из shared/env); создание/teardown PC по событиям `user-joined`/`user-left`.
   - 11.2. Правило инициатора (защита от glare): «ранний участник создаёт оффер новичку».
