@@ -24,7 +24,8 @@ type PeersAction =
   | { type: 'reset'; participants: ParticipantInfo[] }
   | { type: 'joined'; participant: ParticipantInfo }
   | { type: 'left'; id: string }
-  | { type: 'media'; id: string; micEnabled: boolean; cameraEnabled: boolean };
+  | { type: 'media'; id: string; micEnabled: boolean; cameraEnabled: boolean }
+  | { type: 'stream'; id: string; stream: MediaStream | null };
 
 function toPeer(p: ParticipantInfo, prev?: RemotePeer): RemotePeer {
   return {
@@ -67,6 +68,13 @@ function peersReducer(state: PeersState, action: PeersAction): PeersState {
         },
       };
     }
+    case 'stream': {
+      // Поток приходит из PCM.onRemoteStream после ontrack; участник уже добавлен
+      // через user-joined/reset, поэтому для неизвестного id просто игнорируем.
+      const peer = state[action.id];
+      if (!peer || peer.stream === action.stream) return state;
+      return { ...state, [action.id]: { ...peer, stream: action.stream } };
+    }
     default:
       return state;
   }
@@ -77,6 +85,8 @@ export interface UsePeers {
   peers: RemotePeer[];
   /** Задать начальный состав из ack join-room. */
   reset: (participants: ParticipantInfo[]) => void;
+  /** Привязать удалённый поток к участнику (колбэк PeerConnectionManager.onRemoteStream). */
+  setRemoteStream: (id: string, stream: MediaStream | null) => void;
 }
 
 /**
@@ -114,7 +124,12 @@ export function usePeers(socket: AppSocket): UsePeers {
     [],
   );
 
+  const setRemoteStream = useCallback(
+    (id: string, stream: MediaStream | null) => dispatch({ type: 'stream', id, stream }),
+    [],
+  );
+
   const peers = useMemo(() => Object.values(state), [state]);
 
-  return { peers, reset };
+  return { peers, reset, setRemoteStream };
 }
