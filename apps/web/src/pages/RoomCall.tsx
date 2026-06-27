@@ -11,17 +11,18 @@ import { useRoom } from '../hooks/useRoom';
 /** Экран активного звонка: оркестрация через useRoom + видеосетка и контролы. */
 export function RoomCall({ roomId, displayName }: { roomId: string; displayName: string }) {
   const navigate = useNavigate();
-  const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat } = useRoom(
-    roomId,
-    displayName,
-  );
+  const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry } =
+    useRoom(roomId, displayName);
 
   if (joinError === 'ROOM_FULL') {
     return (
       <main className="screen">
         <h1>Комната заполнена</h1>
-        <p>В комнате уже {MAX_PARTICIPANTS} участника. Попробуйте позже.</p>
-        <Link to="/">На главную</Link>
+        <p>В комнате уже {MAX_PARTICIPANTS} участника. Попробуйте войти позже.</p>
+        <div className="screen__actions">
+          <button onClick={retry}>Попробовать снова</button>
+          <Link to="/">На главную</Link>
+        </div>
       </main>
     );
   }

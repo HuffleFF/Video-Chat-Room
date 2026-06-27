@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ChatMessage, JoinErrorReason } from '@video-chat-room/shared';
 
@@ -19,6 +19,8 @@ export interface UseRoomResult {
   peers: RemotePeer[];
   chatMessages: ChatMessage[];
   sendChat: (text: string) => void;
+  /** Повторить вход (например, после ROOM_FULL). */
+  retry: () => void;
 }
 
 /**
@@ -47,8 +49,15 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
   const [connectionState, setConnectionState] = useState<ConnectionState>('idle');
   const [selfId, setSelfId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<RoomJoinError | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const joinedRef = useRef(false);
+
+  const retry = useCallback(() => {
+    joinedRef.current = false;
+    setJoinError(null);
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   // Подключение к серверу + аккуратный выход при размонтировании.
   useEffect(() => {
@@ -103,7 +112,8 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
     localMedia.stream,
     localMedia.micEnabled,
     localMedia.cameraEnabled,
+    retryNonce,
   ]);
 
-  return { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat };
+  return { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry };
 }
