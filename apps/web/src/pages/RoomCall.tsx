@@ -4,6 +4,7 @@ import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
 import { ChatPanel } from '../components/ChatPanel';
 import { ControlBar } from '../components/ControlBar';
+import { ParticipantList, type ParticipantItem } from '../components/ParticipantList';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { useRoom } from '../hooks/useRoom';
 
@@ -67,6 +68,22 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     })),
   ];
 
+  const participants: ParticipantItem[] = [
+    {
+      id: selfId,
+      name: displayName,
+      micEnabled: localMedia.micEnabled,
+      cameraEnabled: localMedia.cameraEnabled,
+      isSelf: true,
+    },
+    ...peers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      micEnabled: p.micEnabled,
+      cameraEnabled: p.cameraEnabled,
+    })),
+  ];
+
   return (
     <div className="room">
       <div className="room__main">
@@ -85,7 +102,10 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
         />
       </div>
 
-      <ChatPanel messages={chatMessages} onSend={sendChat} />
+      <aside className="room__side">
+        <ParticipantList participants={participants} />
+        <ChatPanel messages={chatMessages} onSend={sendChat} />
+      </aside>
     </div>
   );
 }

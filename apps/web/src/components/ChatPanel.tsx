@@ -29,7 +29,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
   };
 
   return (
-    <aside className="chat">
+    <div className="chat">
       <div className="chat__messages" ref={listRef}>
         {messages.map((m) =>
           m.kind === 'system' ? (
@@ -60,6 +60,6 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
           Отправить
         </button>
       </form>
-    </aside>
+    </div>
   );
 }

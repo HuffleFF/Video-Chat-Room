@@ -263,14 +263,68 @@ a {
   color: #fff;
 }
 
-/* Панель чата. */
-.chat {
+/* Сайдбар: список участников + чат. */
+.room__side {
   width: 320px;
   flex: none;
   display: flex;
   flex-direction: column;
   border-left: 1px solid #2a2f3a;
   background: var(--surface);
+}
+
+/* Список участников. */
+.participants {
+  border-bottom: 1px solid #2a2f3a;
+  padding: 12px 14px;
+}
+
+.participants__title {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.participants__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.participants__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.participants__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.participants__icons {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.participants__icon {
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+}
+
+/* Панель чата (заполняет сайдбар под списком участников). */
+.chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .chat__messages {
