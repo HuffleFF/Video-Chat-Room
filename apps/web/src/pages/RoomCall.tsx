@@ -1,18 +1,36 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
+import { Banner } from '../components/Banner';
 import { ChatPanel } from '../components/ChatPanel';
 import { ControlBar } from '../components/ControlBar';
 import { ParticipantList, type ParticipantItem } from '../components/ParticipantList';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
+import type { LocalMediaError } from '../hooks/useLocalMedia';
 import { useRoom } from '../hooks/useRoom';
+
+/** Текст баннера по причине отказа в доступе к устройствам. */
+function mediaErrorText(error: LocalMediaError): string {
+  switch (error) {
+    case 'denied':
+      return 'Доступ к камере и микрофону запрещён — вы в комнате без устройств.';
+    case 'notfound':
+      return 'Камера или микрофон не найдены — вы в комнате без устройств.';
+    case 'novideo':
+      return 'Камера недоступна — вы со звуком, но без видео.';
+    default:
+      return 'Не удалось получить доступ к камере и микрофону.';
+  }
+}
 
 /** Экран активного звонка: оркестрация через useRoom + видеосетка и контролы. */
 export function RoomCall({ roomId, displayName }: { roomId: string; displayName: string }) {
   const navigate = useNavigate();
   const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry } =
     useRoom(roomId, displayName);
+  const [mediaBannerDismissed, setMediaBannerDismissed] = useState(false);
 
   if (joinError === 'ROOM_FULL') {
     return (
@@ -88,6 +106,15 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   return (
     <div className="room">
       <div className="room__main">
+        {localMedia.error && !mediaBannerDismissed && (
+          <Banner
+            tone={localMedia.error === 'novideo' ? 'warning' : 'error'}
+            onClose={() => setMediaBannerDismissed(true)}
+          >
+            {mediaErrorText(localMedia.error)}
+          </Banner>
+        )}
+
         <header className="room__header">
           Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
         </header>
