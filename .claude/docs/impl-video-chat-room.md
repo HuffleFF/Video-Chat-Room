@@ -130,7 +130,7 @@
   - Композиция `VideoGrid` + `ControlBar` + `ChatPanel`/`ParticipantList`; подключение `useRoom`/`useLocalMedia`/`usePeers`/`useChat`.
   - _Requirements: US-6, US-8, US-9, F-07, Design: §4 (RoomScreen)_
 
-- [ ] 14. `VideoGrid` + `VideoTile`
+- [x] 14. `VideoGrid` + `VideoTile`
   - 14.1. Адаптивная сетка 1–4 плитки (например 2×2), self-view отдельно.
   - 14.2. `VideoTile`: видео или заглушка-силуэт + имя-оверлей + иконка перечёркнутого микрофона.
   - 14.3. Autoplay: воспроизведение удалённого медиа после жеста входа; до жеста — заглушка / «включить звук».

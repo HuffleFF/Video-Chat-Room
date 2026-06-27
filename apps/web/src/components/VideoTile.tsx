@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface VideoTileProps {
   name: string;
@@ -42,12 +42,33 @@ export function VideoTile({
   isSelf = false,
 }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [needsGesture, setNeedsGesture] = useState(false);
   const showVideo = cameraEnabled && stream !== null;
 
   useEffect(() => {
     const el = videoRef.current;
-    if (el && el.srcObject !== stream) el.srcObject = stream;
-  }, [stream]);
+    if (!el) return;
+    if (el.srcObject !== stream) el.srcObject = stream;
+    if (!stream) return;
+
+    // Autoplay: после жеста входа обычно разрешён; если браузер блокирует
+    // воспроизведение удалённого медиа со звуком — предлагаем кнопку (14.3).
+    void el.play().then(
+      () => setNeedsGesture(false),
+      () => {
+        if (!isSelf) setNeedsGesture(true);
+      },
+    );
+  }, [stream, isSelf]);
+
+  const handleEnableSound = (): void => {
+    void videoRef.current?.play().then(
+      () => setNeedsGesture(false),
+      () => {
+        /* остаёмся с кнопкой */
+      },
+    );
+  };
 
   return (
     <div className="tile">
@@ -63,6 +84,11 @@ export function VideoTile({
         <div className="tile__placeholder">
           <SilhouetteIcon />
         </div>
+      )}
+      {needsGesture && (
+        <button className="tile__sound" onClick={handleEnableSound}>
+          Включить звук
+        </button>
       )}
       <div className="tile__label">
         {!micEnabled && <MicOffIcon />}
