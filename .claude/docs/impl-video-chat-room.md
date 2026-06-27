@@ -167,7 +167,7 @@
   - `RoomManager` (лимит 4, гонка за слот, ленивое создание/удаление, история для позднего входа); `sanitizeName`/`validateMessage` (границы: 30 символов, спецсимволы, пустое/пробелы, длинный текст).
   - _Requirements: US-1, US-5, US-8, F-05, F-19/38, F-40, Design: §11 (цель ≥90% домена)_
 
-- [ ] 20. Unit-тесты клиента + Integration Socket.io
+- [x] 20. Unit-тесты клиента + Integration Socket.io
   - 20.1. Клиент: `time-format`, валидация имени, редьюсеры пиров/чата.
   - 20.2. Integration-харнесс на `socket.io-client`: join→ack, 5-й→`ROOM_FULL`, гонка двоих за 1 слот, chat broadcast, `media-state`, disconnect→`user-left`+system, удаление комнаты.
   - _Requirements: US-5, US-8, US-9, US-10, Design: §11_
