@@ -12,11 +12,12 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 
-# Исходники и сборка.
+# Исходники и сборка. Используем корневой build (tsc --build резолвит shared через
+# project references — надёжно в чистом окружении), затем вырезаем тестовые файлы
+# из серверного dist, чтобы они не попали в прод-образ.
 COPY . .
-RUN npm run build -w @video-chat-room/shared \
-  && npm run build:prod -w @video-chat-room/server \
-  && npm run build -w @video-chat-room/web
+RUN npm run build \
+  && find apps/server/dist -name '*.test.*' -exec rm -f {} +
 
 # ───────────────────────── runner ─────────────────────────
 # Только прод-зависимости + собранные артефакты. Node раздаёт статику и Socket.io.
