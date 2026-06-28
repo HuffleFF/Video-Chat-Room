@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 # ───────────────────────── builder ─────────────────────────
 # Ставит все зависимости, собирает shared, сервер (prod, без тестов) и клиент (vite).
 FROM node:20-alpine AS builder
