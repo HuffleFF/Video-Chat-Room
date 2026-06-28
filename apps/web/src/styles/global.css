@@ -165,25 +165,28 @@ a {
   min-width: 0;
 }
 
-/* Сцена: сетка удалённых участников + закреплённое собственное видео (self-view). */
+/* Сцена: сетка удалённых участников + закреплённое собственное видео (self-view).
+   overflow:hidden — self-view не выходит за пределы сцены и не налезает на интерфейс. */
 .room__stage {
   flex: 1;
   position: relative;
   display: flex;
   min-height: 0;
+  overflow: hidden;
 }
 
 .room__self {
   position: absolute;
   right: 16px;
   bottom: 16px;
-  width: 220px;
+  width: clamp(150px, 18vw, 220px);
   aspect-ratio: 16 / 9;
   border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid #2a2f3a;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  z-index: 2;
+  /* Ниже панели управления: кнопки всегда поверх self-view. */
+  z-index: 1;
 }
 
 .room__self .tile {
@@ -289,6 +292,11 @@ a {
   justify-content: center;
   padding: 16px;
   border-top: 1px solid #2a2f3a;
+  /* Кнопки всегда на верхнем слое и на непрозрачном фоне — self-view их не перекрывает. */
+  position: relative;
+  z-index: 5;
+  background: var(--bg);
+  flex: none;
 }
 
 .room__controls button {
