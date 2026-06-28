@@ -8,6 +8,7 @@ import { ChatPanel } from '../components/ChatPanel';
 import { ControlBar } from '../components/ControlBar';
 import { ParticipantList, type ParticipantItem } from '../components/ParticipantList';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
+import { VideoTile } from '../components/VideoTile';
 import type { LocalMediaError } from '../hooks/useLocalMedia';
 import { useRoom } from '../hooks/useRoom';
 
@@ -69,23 +70,21 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     );
   }
 
-  const tiles: GridTile[] = [
-    {
-      id: selfId,
-      name: `${displayName} (вы)`,
-      stream: localMedia.stream,
-      micEnabled: localMedia.micEnabled,
-      cameraEnabled: localMedia.cameraEnabled,
-      isSelf: true,
-    },
-    ...peers.map((p) => ({
-      id: p.id,
-      name: p.name,
-      stream: p.stream,
-      micEnabled: p.micEnabled,
-      cameraEnabled: p.cameraEnabled,
-    })),
-  ];
+  const selfTile: GridTile = {
+    id: selfId,
+    name: `${displayName} (вы)`,
+    stream: localMedia.stream,
+    micEnabled: localMedia.micEnabled,
+    cameraEnabled: localMedia.cameraEnabled,
+    isSelf: true,
+  };
+  const remoteTiles: GridTile[] = peers.map((p) => ({
+    id: p.id,
+    name: p.name,
+    stream: p.stream,
+    micEnabled: p.micEnabled,
+    cameraEnabled: p.cameraEnabled,
+  }));
 
   const participants: ParticipantItem[] = [
     {
@@ -119,7 +118,20 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
           Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
         </header>
 
-        <VideoGrid tiles={tiles} />
+        <div className="room__stage">
+          {remoteTiles.length === 0 ? (
+            // Одни в комнате — своя камера крупно; делитесь ссылкой, чтобы позвать.
+            <VideoGrid tiles={[selfTile]} />
+          ) : (
+            <>
+              <VideoGrid tiles={remoteTiles} />
+              {/* Собственное видео отдельно (self-view, PRD F-07) — закреплено в углу. */}
+              <div className="room__self">
+                <VideoTile {...selfTile} />
+              </div>
+            </>
+          )}
+        </div>
 
         <ControlBar
           micEnabled={localMedia.micEnabled}

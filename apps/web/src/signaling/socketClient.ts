@@ -43,9 +43,10 @@ export class SocketClient {
 
   constructor(options: SocketClientOptions = {}) {
     // autoConnect:false — соединением управляет потребитель явным connect().
-    this.socket = options.url
-      ? io(options.url, { autoConnect: false })
-      : io({ autoConnect: false });
+    // reconnection:false — авто-переподключение не выполняется (PRD US-11/F-18):
+    // обрыв окончателен, возврат в звонок — только повторным входом.
+    const opts = { autoConnect: false, reconnection: false } as const;
+    this.socket = options.url ? io(options.url, opts) : io(opts);
 
     this.socket.on('connect', () => this.setState('connected'));
     this.socket.on('disconnect', () => this.setState('disconnected'));
