@@ -87,7 +87,9 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
           return;
         }
         setSelfId(ack.selfId);
-        resetPeers(ack.participants);
+        // Сервер возвращает в participants всех, включая себя; для списка удалённых
+        // участников исключаем себя, иначе появляется «фантом» с собственным ником.
+        resetPeers(ack.participants.filter((p) => p.id !== ack.selfId));
         resetChat(ack.messages);
         pcm.start(localMedia.stream);
         // Начальный media-state: фактическое состояние устройств после getUserMedia.
