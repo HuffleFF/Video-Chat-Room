@@ -76,21 +76,9 @@ export class PeerConnectionManager {
 
   // ───────────────────────── внутреннее ─────────────────────────
 
-  /** Создать RTCPeerConnection: добавить локальные треки, зарезервировать видео-sender, навесить хендлеры. */
+  /** Создать RTCPeerConnection и навесить хендлеры (локальные треки добавляются отдельно). */
   private createPeer(peerId: string): RTCPeerConnection {
     const pc = new RTCPeerConnection(this.config);
-
-    const audioTrack = this.localStream?.getAudioTracks()[0];
-    if (audioTrack && this.localStream) pc.addTrack(audioTrack, this.localStream);
-
-    // Видео-sender резервируем всегда (даже если камера сейчас выключена),
-    // чтобы позже делать replaceTrack без ренеготиации.
-    const videoTrack = this.localStream?.getVideoTracks()[0] ?? null;
-    const videoTransceiver = pc.addTransceiver(videoTrack ?? 'video', {
-      direction: 'sendrecv',
-      streams: this.localStream ? [this.localStream] : [],
-    });
-    this.videoSenders.set(peerId, videoTransceiver.sender);
 
     // Trickle ICE: локальные кандидаты адресно отправляем пиру (детали — 11.3).
     pc.onicecandidate = (e) => {
@@ -124,6 +112,25 @@ export class PeerConnectionManager {
     return pc;
   }
 
+  /**
+   * Добавить локальные треки к соединению и зафиксировать видео-sender для replaceTrack.
+   * У офера — до createOffer; у ответа — ПОСЛЕ setRemoteDescription(offer), чтобы треки
+   * прицепились к трансиверам из оффера (sendrecv), иначе ответ уйдёт без нашего медиа.
+   */
+  private addLocalTracks(pc: RTCPeerConnection, peerId: string): void {
+    const stream = this.localStream;
+    if (stream) {
+      for (const track of stream.getTracks()) pc.addTrack(track, stream);
+    }
+    // Видео-sender: если камера включена — это sender добавленного трека; если выключена —
+    // резервируем трансивер, чтобы потом включить камеру через replaceTrack.
+    let videoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
+    if (!videoSender) {
+      videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    }
+    this.videoSenders.set(peerId, videoSender);
+  }
+
   /** Закрыть соединение с пиром и освободить ресурсы. */
   private closePeer(peerId: string): void {
     const pc = this.peers.get(peerId);
@@ -145,6 +152,7 @@ export class PeerConnectionManager {
    */
   private async makeOffer(peerId: string): Promise<void> {
     const pc = this.createPeer(peerId);
+    this.addLocalTracks(pc, peerId);
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -168,9 +176,13 @@ export class PeerConnectionManager {
 
   /** Входящий оффер: я «новичок» в этой паре — создаю соединение и отвечаю (createAnswer). */
   private readonly handleOffer = async (payload: SignalOfferPayloadS2C): Promise<void> => {
-    const pc = this.peers.get(payload.from) ?? this.createPeer(payload.from);
+    const existing = this.peers.get(payload.from);
+    const pc = existing ?? this.createPeer(payload.from);
     try {
       await pc.setRemoteDescription(payload.sdp);
+      // Локальные треки добавляем ПОСЛЕ setRemoteDescription и только для нового пира,
+      // чтобы они прицепились к трансиверам оффера и ответ ушёл как sendrecv.
+      if (!existing) this.addLocalTracks(pc, payload.from);
       await this.flushIce(payload.from);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
