@@ -1,5 +1,7 @@
 import { VideoTile, type VideoTileProps } from './VideoTile';
 
+import styles from './VideoGrid.module.scss';
+
 export interface GridTile extends VideoTileProps {
   /** Стабильный ключ плитки (socketId участника или 'self'). */
   id: string;
@@ -12,7 +14,7 @@ export interface GridTile extends VideoTileProps {
 export function VideoGrid({ tiles }: { tiles: GridTile[] }) {
   const columns = tiles.length <= 1 ? 1 : 2;
   return (
-    <div className="room__grid" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+    <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
       {tiles.map(({ id, ...tile }) => (
         <VideoTile key={id} {...tile} />
       ))}

@@ -33,8 +33,8 @@ test('двое участников видят по две плитки', async 
   const url = await createRoom(a, 'Alice');
   await joinRoom(b, url, 'Bob');
 
-  await expect(a.locator('.tile')).toHaveCount(2);
-  await expect(b.locator('.tile')).toHaveCount(2);
+  await expect(a.getByTestId('tile')).toHaveCount(2);
+  await expect(b.getByTestId('tile')).toHaveCount(2);
 });
 
 test('сообщение чата видно всем', async ({ browser }) => {
@@ -42,7 +42,7 @@ test('сообщение чата видно всем', async ({ browser }) => {
   const b = await newParticipant(browser);
   const url = await createRoom(a, 'Alice');
   await joinRoom(b, url, 'Bob');
-  await expect(b.locator('.tile')).toHaveCount(2);
+  await expect(b.getByTestId('tile')).toHaveCount(2);
 
   await a.getByPlaceholder('Сообщение…').fill('привет всем');
   await a.getByRole('button', { name: 'Отправить' }).click();
@@ -56,12 +56,12 @@ test('тумблер микрофона меняет индикатор у др�
   const b = await newParticipant(browser);
   const url = await createRoom(a, 'Alice');
   await joinRoom(b, url, 'Bob');
-  await expect(b.locator('.tile')).toHaveCount(2);
+  await expect(b.getByTestId('tile')).toHaveCount(2);
 
   await a.getByRole('button', { name: 'Выключить микрофон' }).click();
 
   // У Bob в списке участников строка Alice показывает «микрофон выключен».
-  const aliceRow = b.locator('.participants__item', { hasText: 'Alice' });
+  const aliceRow = b.getByTestId('participant').filter({ hasText: 'Alice' });
   await expect(aliceRow.getByLabel('микрофон выключен')).toBeVisible();
 });
 
@@ -84,10 +84,10 @@ test('выход участника убирает его плитку у ост
   const b = await newParticipant(browser);
   const url = await createRoom(a, 'Alice');
   await joinRoom(b, url, 'Bob');
-  await expect(a.locator('.tile')).toHaveCount(2);
+  await expect(a.getByTestId('tile')).toHaveCount(2);
 
   await b.getByRole('button', { name: 'Выйти' }).click();
-  await expect(a.locator('.tile')).toHaveCount(1);
+  await expect(a.getByTestId('tile')).toHaveCount(1);
 });
 
 test('поздний участник видит историю чата', async ({ browser }) => {

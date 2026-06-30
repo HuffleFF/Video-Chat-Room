@@ -4,6 +4,8 @@ import { MAX_NAME_LEN } from '@video-chat-room/shared';
 
 import { validateDisplayName } from '../lib/validateName';
 
+import styles from './NameForm.module.scss';
+
 interface NameFormProps {
   /** Текст кнопки отправки (например, «Создать комнату» или «Войти»). */
   submitLabel: string;
@@ -32,12 +34,12 @@ export function NameForm({ submitLabel, onSubmit, title, hint }: NameFormProps) 
   };
 
   return (
-    <form className="name-form" onSubmit={handleSubmit} noValidate>
+    <form className={styles.form} onSubmit={handleSubmit} noValidate>
       {title && <h1>{title}</h1>}
-      {hint && <p className="name-form__hint">{hint}</p>}
+      {hint && <p className={styles.hint}>{hint}</p>}
 
       <input
-        className="name-form__input"
+        className={styles.input}
         type="text"
         value={name}
         maxLength={MAX_NAME_LEN}
@@ -49,14 +51,14 @@ export function NameForm({ submitLabel, onSubmit, title, hint }: NameFormProps) 
         onBlur={() => setTouched(true)}
       />
 
-      <div className="name-form__meta">
-        <span className="name-form__error">{showError ? validation.reason : ''}</span>
-        <span className="name-form__count">
+      <div className={styles.meta}>
+        <span className={styles.error}>{showError ? validation.reason : ''}</span>
+        <span className={styles.count}>
           {name.trim().length}/{MAX_NAME_LEN}
         </span>
       </div>
 
-      <button className="name-form__submit" type="submit" disabled={!validation.ok}>
+      <button className={styles.submit} type="submit" disabled={!validation.ok}>
         {submitLabel}
       </button>
     </form>

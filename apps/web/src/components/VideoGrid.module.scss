@@ -1,0 +1,10 @@
+/* Адаптивная видеосетка 1–4 плиток. Число колонок задаётся инлайн-стилем в компоненте. */
+
+.grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 20px;
+  align-content: start;
+}

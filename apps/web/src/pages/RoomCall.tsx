@@ -11,6 +11,9 @@ import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { VideoTile } from '../components/VideoTile';
 import type { LocalMediaError } from '../hooks/useLocalMedia';
 import { useRoom } from '../hooks/useRoom';
+import screen from '../styles/Screen.module.scss';
+
+import styles from './RoomCall.module.scss';
 
 /** Текст баннера по причине отказа в доступе к устройствам. */
 function mediaErrorText(error: LocalMediaError): string {
@@ -35,10 +38,10 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
 
   if (joinError === 'ROOM_FULL') {
     return (
-      <main className="screen">
+      <main className={screen.screen}>
         <h1>Комната заполнена</h1>
         <p>В комнате уже {MAX_PARTICIPANTS} участника. Попробуйте войти позже.</p>
-        <div className="screen__actions">
+        <div className={screen.actions}>
           <button onClick={retry}>Попробовать снова</button>
           <Link to="/">На главную</Link>
         </div>
@@ -47,7 +50,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   }
   if (joinError === 'timeout' || connectionState === 'unavailable') {
     return (
-      <main className="screen">
+      <main className={screen.screen}>
         <h1>Сервер недоступен</h1>
         <p>Не удалось подключиться к серверу. Попробуйте позже.</p>
         <Link to="/">На главную</Link>
@@ -56,7 +59,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   }
   if (joinError) {
     return (
-      <main className="screen">
+      <main className={screen.screen}>
         <h1>Не удалось войти в комнату</h1>
         <Link to="/">На главную</Link>
       </main>
@@ -64,7 +67,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   }
   if (!selfId) {
     return (
-      <main className="screen">
+      <main className={screen.screen}>
         <p>Подключение к комнате…</p>
       </main>
     );
@@ -103,8 +106,8 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   ];
 
   return (
-    <div className="room">
-      <div className="room__main">
+    <div className={styles.room}>
+      <div className={styles.main}>
         {localMedia.error && !mediaBannerDismissed && (
           <Banner
             tone={localMedia.error === 'novideo' ? 'warning' : 'error'}
@@ -114,11 +117,11 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
           </Banner>
         )}
 
-        <header className="room__header">
+        <header className={styles.header}>
           Комната — {peers.length + 1}/{MAX_PARTICIPANTS}
         </header>
 
-        <div className="room__stage">
+        <div className={styles.stage}>
           {remoteTiles.length === 0 ? (
             // Одни в комнате — своя камера крупно; делитесь ссылкой, чтобы позвать.
             <VideoGrid tiles={[selfTile]} />
@@ -126,7 +129,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
             <>
               <VideoGrid tiles={remoteTiles} />
               {/* Собственное видео отдельно (self-view, PRD F-07) — закреплено в углу. */}
-              <div className="room__self">
+              <div className={styles.self}>
                 <VideoTile {...selfTile} />
               </div>
             </>
@@ -142,7 +145,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
         />
       </div>
 
-      <aside className="room__side">
+      <aside className={styles.side}>
         <ParticipantList participants={participants} />
         <ChatPanel messages={chatMessages} onSend={sendChat} />
       </aside>

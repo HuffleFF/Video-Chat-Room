@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import styles from './ControlBar.module.scss';
+
 export interface ControlBarProps {
   micEnabled: boolean;
   cameraEnabled: boolean;
@@ -36,7 +38,7 @@ export function ControlBar({
   };
 
   return (
-    <div className="room__controls">
+    <div className={styles.controls}>
       <button onClick={onToggleMic}>
         {micEnabled ? 'Выключить микрофон' : 'Включить микрофон'}
       </button>
@@ -44,7 +46,7 @@ export function ControlBar({
         {cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}
       </button>
       <button onClick={copyLink}>{copied ? 'Ссылка скопирована ✓' : 'Копировать ссылку'}</button>
-      <button className="room__leave" onClick={onLeave}>
+      <button className={styles.leave} onClick={onLeave}>
         Выйти
       </button>
     </div>

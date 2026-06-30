@@ -1,0 +1,77 @@
+/* Плитка участника: видео/силуэт, имя-оверлей, индикатор микрофона. */
+
+.tile {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Своя камера — зеркально, как привычно в видеочатах. */
+.videoSelf {
+  transform: scaleX(-1);
+}
+
+.silhouette {
+  width: 64px;
+  height: 64px;
+  color: var(--muted);
+}
+
+.micOff {
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+  flex: none;
+}
+
+/* Кнопка-жест для autoplay (удалённый звук заблокирован до клика). */
+.sound {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.placeholder {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #2a2f3a;
+  color: var(--fg);
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  font-size: 14px;
+}

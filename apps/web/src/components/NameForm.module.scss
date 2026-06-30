@@ -1,0 +1,63 @@
+/* Форма ввода имени (стартовый экран и вход по ссылке). */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  max-width: 100%;
+}
+
+.hint {
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.input {
+  padding: 12px 14px;
+  font-size: 16px;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid #2a2f3a;
+  border-radius: var(--radius);
+  outline: none;
+
+  &:focus {
+    border-color: var(--accent);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  min-height: 18px;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.count {
+  color: var(--muted);
+}
+
+.submit {
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

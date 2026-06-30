@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
 
 import { NameForm } from '../components/NameForm';
+import styles from '../styles/Screen.module.scss';
 
 /** Стартовый экран: ввод имени и создание комнаты. */
 export function StartScreen() {
@@ -16,7 +17,7 @@ export function StartScreen() {
   };
 
   return (
-    <main className="screen">
+    <main className={styles.screen}>
       <NameForm
         title="Видеочат-комната"
         hint={`Групповой видеозвонок до ${MAX_PARTICIPANTS} участников с чатом.`}

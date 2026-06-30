@@ -18,6 +18,12 @@ const devServerProxy = process.env.DEV_SERVER_PROXY ?? 'http://localhost:3000';
 // сигналинг/health на сервер, чтобы фронт ходил на относительные пути.
 export default defineConfig({
   plugins: [react()],
+  // Современный Sass-компилятор вместо устаревшего legacy JS API (убирает deprecation-warning).
+  css: {
+    preprocessorOptions: {
+      scss: { api: 'modern-compiler' },
+    },
+  },
   resolve: {
     alias: { '@video-chat-room/shared': sharedEntry },
   },

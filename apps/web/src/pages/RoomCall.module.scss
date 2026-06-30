@@ -1,0 +1,62 @@
+/* Лейаут экрана звонка: видеочасть + сайдбар (список участников и чат). */
+
+.room {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 100%;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Сцена: сетка удалённых участников + закреплённое собственное видео (self-view).
+   overflow:hidden — self-view не выходит за пределы сцены и не налезает на интерфейс. */
+.stage {
+  flex: 1;
+  position: relative;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.self {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: clamp(150px, 18vw, 220px);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid #2a2f3a;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  /* Ниже панели управления: кнопки всегда поверх self-view. */
+  z-index: 1;
+
+  /* Внутренняя плитка VideoTile (её корневой div) заполняет self-view целиком.
+     Селектор по структуре, а не по классу .tile — он скрыт в другом модуле. */
+  > div {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+.header {
+  padding: 12px 20px;
+  color: var(--muted);
+  border-bottom: 1px solid #2a2f3a;
+}
+
+.side {
+  width: 320px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #2a2f3a;
+  background: var(--surface);
+}

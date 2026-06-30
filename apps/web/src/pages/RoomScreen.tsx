@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 
 import { NameForm } from '../components/NameForm';
+import styles from '../styles/Screen.module.scss';
 
 import { RoomCall } from './RoomCall';
 
@@ -20,7 +21,7 @@ export function RoomScreen() {
 
   if (!roomId) {
     return (
-      <main className="screen">
+      <main className={styles.screen}>
         <p>Некорректная ссылка на комнату.</p>
       </main>
     );
@@ -29,7 +30,7 @@ export function RoomScreen() {
   // Вход по ссылке без имени → тот же экран ввода имени перед подключением (US-4).
   if (!displayName) {
     return (
-      <main className="screen">
+      <main className={styles.screen}>
         <NameForm
           title="Вход в комнату"
           hint="Представьтесь, чтобы присоединиться к звонку."

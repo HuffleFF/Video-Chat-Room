@@ -4,6 +4,8 @@ import { MAX_MESSAGE_LEN, type ChatMessage } from '@video-chat-room/shared';
 
 import { formatTime } from '../lib/time-format';
 
+import styles from './ChatPanel.module.scss';
+
 export interface ChatPanelProps {
   messages: ChatMessage[];
   onSend: (text: string) => void;
@@ -29,34 +31,34 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
   };
 
   return (
-    <div className="chat">
-      <div className="chat__messages" ref={listRef}>
+    <div className={styles.chat}>
+      <div className={styles.messages} ref={listRef}>
         {messages.map((m) =>
           m.kind === 'system' ? (
             // Системное сообщение (вход/выход) — только текст, без авторства.
-            <div key={m.id} className="chat__msg chat__msg--system">
-              <span className="chat__time">{formatTime(m.ts)}</span> {m.text}
+            <div key={m.id} className={`${styles.msg} ${styles.msgSystem}`}>
+              <span className={styles.time}>{formatTime(m.ts)}</span> {m.text}
             </div>
           ) : (
             // Пользовательское сообщение. Текст рендерится как текст (React экранирует),
             // без dangerouslySetInnerHTML (TDD §10, F-39).
-            <div key={m.id} className="chat__msg">
-              <span className="chat__time">{formatTime(m.ts)}</span>{' '}
-              <span className="chat__author">{m.authorName}</span>: {m.text}
+            <div key={m.id} className={styles.msg}>
+              <span className={styles.time}>{formatTime(m.ts)}</span>{' '}
+              <span className={styles.author}>{m.authorName}</span>: {m.text}
             </div>
           ),
         )}
       </div>
-      <form className="chat__form" onSubmit={handleSubmit}>
+      <form className={styles.form} onSubmit={handleSubmit}>
         <input
-          className="chat__input"
+          className={styles.input}
           value={text}
           maxLength={MAX_MESSAGE_LEN}
           placeholder="Сообщение…"
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
         />
-        <button className="chat__send" type="submit" disabled={!text.trim()}>
+        <button className={styles.send} type="submit" disabled={!text.trim()}>
           Отправить
         </button>
       </form>

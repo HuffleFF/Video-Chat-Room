@@ -1,0 +1,46 @@
+/* Список участников комнаты. */
+
+.participants {
+  border-bottom: 1px solid #2a2f3a;
+  padding: 12px 14px;
+}
+
+.title {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icons {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+}
