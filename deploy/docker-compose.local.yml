@@ -1,0 +1,27 @@
+# Локальный запуск всего стека в Docker — для проверки ПРОД-СБОРКИ на машине разработчика.
+# localhost — защищённый контекст, поэтому getUserMedia/WebRTC работают без HTTPS.
+#
+# Запуск (из корня репозитория):
+#   docker compose -f deploy/docker-compose.local.yml up --build
+#   → открыть http://localhost:3000
+#
+# Остановка:
+#   docker compose -f deploy/docker-compose.local.yml down
+services:
+  # Один контейнер: Node раздаёт собранный клиент и поднимает Socket.io.
+  app:
+    build:
+      # Контекст — корень репозитория (compose-файл лежит в deploy/).
+      context: ..
+      dockerfile: Dockerfile
+    image: video-chat-room:local
+    container_name: vcr-app-local
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      # Клиент с того же origin (Node раздаёт и статику, и API) — '*' достаточно локально.
+      - CLIENT_ORIGIN=*
+    ports:
+      - '3000:3000'
+    # Локально перезапуск по падению не нужен — удобнее видеть ошибки.
+    restart: 'no'

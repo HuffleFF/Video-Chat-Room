@@ -1,0 +1,10 @@
+# Reverse-proxy с автоматическим HTTPS (Let's Encrypt) для видеочата.
+# Caddy сам выпускает и продлевает сертификат; WebSocket (Socket.io) проксируется
+# прозрачно — TLS терминируется здесь, дальше до app идёт обычный HTTP/WS.
+#
+# Замените your-domain.example на ваш реальный домен (A-запись должна указывать
+# на этот сервер, порты 80/443 открыты).
+
+your-domain.example {
+	reverse_proxy app:3000
+}

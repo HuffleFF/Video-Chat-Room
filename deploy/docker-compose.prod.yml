@@ -1,0 +1,52 @@
+# Продакшн-развёртывание: Node-приложение за reverse-proxy Caddy с авто-HTTPS/WSS
+# (сертификат Let's Encrypt выпускается и продлевается автоматически).
+#
+# Перед первым запуском:
+#   1) cp deploy/.env.example deploy/.env  и заполнить CLIENT_ORIGIN своим доменом
+#   2) в deploy/Caddyfile заменить your-domain.example на реальный домен
+#      (A-запись домена должна указывать на этот сервер, порты 80/443 открыты)
+#
+# Запуск (из корня репозитория):
+#   docker compose -f deploy/docker-compose.prod.yml up -d --build
+#
+# Обновление после git pull:
+#   docker compose -f deploy/docker-compose.prod.yml up -d --build
+#
+# Логи / остановка:
+#   docker compose -f deploy/docker-compose.prod.yml logs -f
+#   docker compose -f deploy/docker-compose.prod.yml down
+services:
+  # Один контейнер: Node раздаёт собранный клиент и поднимает Socket.io.
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: video-chat-room:prod
+    container_name: vcr-app
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      # CLIENT_ORIGIN берётся из deploy/.env (compose читает его автоматически).
+      - CLIENT_ORIGIN=${CLIENT_ORIGIN:-*}
+    # Порт наружу не публикуем — доступ только через Caddy (TLS-терминация).
+    expose:
+      - '3000'
+    restart: unless-stopped
+
+  # Reverse-proxy с автоматическим HTTPS/WSS. WebSocket (Socket.io) проксируется прозрачно.
+  caddy:
+    image: caddy:2-alpine
+    container_name: vcr-caddy
+    depends_on: [app]
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
