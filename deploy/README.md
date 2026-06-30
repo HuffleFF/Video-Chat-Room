@@ -5,6 +5,7 @@
 
 | Файл | Назначение | TLS | Перезапуск |
 |------|------------|-----|------------|
+| `docker-compose.dev.yml` | Разработка с hot-reload (server + web отдельно) | нет (localhost) | `unless-stopped` |
 | `docker-compose.local.yml` | Проверка прод-сборки на localhost | нет (localhost — защищённый контекст) | `no` |
 | `docker-compose.prod.yml` | Боевое развёртывание за Caddy | авто-HTTPS (Let's Encrypt) | `unless-stopped` |
 
@@ -14,7 +15,27 @@
 > «быстрый дефолт» (`docker compose up`, TLS — через `--profile tls`). Для явного
 > выбора режима используйте файлы из этой папки.
 
-## Локально
+## Разработка (hot-reload)
+
+Два контейнера с монтированием исходников: `server` (tsx watch, :3000) и `web`
+(Vite dev, :5173). Vite проксирует `/socket.io` и `/health` на `server` по
+DNS-имени compose-сети (через `DEV_SERVER_PROXY`).
+
+```bash
+docker compose -f deploy/docker-compose.dev.yml up
+# → http://localhost:5173
+```
+
+- `node_modules` хранятся в именованных томах (а не на хосте) — платформенные
+  бинарники собираются под Linux-контейнер. Первый старт ставит зависимости и
+  собирает `shared` — это занимает время.
+- `web` ждёт сборки `packages/shared/dist` сервером, затем стартует Vite.
+- Слежение за файлами включено через `CHOKIDAR_USEPOLLING=true`. На Windows для
+  стабильного hot-reload через bind-mount это обязательно; если правки всё равно
+  не подхватываются — держите репозиторий в файловой системе WSL2.
+- Полная переустановка зависимостей: `down -v` (удалит тома `*_node_modules`).
+
+## Локально (прод-сборка)
 
 ```bash
 docker compose -f deploy/docker-compose.local.yml up --build

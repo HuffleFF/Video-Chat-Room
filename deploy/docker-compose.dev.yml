@@ -1,0 +1,62 @@
+# Локальная РАЗРАБОТКА в Docker с hot-reload. НЕ для прода — там монолит (сервис app).
+# Два контейнера, исходники монтируются с хоста:
+#   server — Node + tsx watch (:3000), пересобирается при правках в apps/server и packages/shared
+#   web    — Vite dev (:5173), HMR; проксирует /socket.io и /health на server по DNS-имени сети
+#
+# Запуск (из корня репозитория):
+#   docker compose -f deploy/docker-compose.dev.yml up
+#   → открыть http://localhost:5173
+#
+# Остановка (с очисткой node_modules-томов добавьте -v):
+#   docker compose -f deploy/docker-compose.dev.yml down
+#
+# node_modules живут в именованных томах, а НЕ на хосте: бинарники (esbuild и пр.)
+# собираются под Linux-контейнер и не конфликтуют с Windows/Mac-хостом.
+# Первый старт ставит зависимости — это занимает время.
+services:
+  server:
+    image: node:20-alpine
+    working_dir: /app
+    # Ставим зависимости → собираем shared (его dist нужен и серверу, и web) → watch-режим.
+    command: >
+      sh -c "npm install &&
+             npm run build --workspace @video-chat-room/shared &&
+             npm run dev --workspace @video-chat-room/server"
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+      # Браузер открывает фронт с :5173 — этот origin должен пройти CORS Socket.io.
+      - CLIENT_ORIGIN=http://localhost:5173
+      # Надёжное слежение за файлами на bind-mount (особенно Windows/WSL2).
+      - CHOKIDAR_USEPOLLING=true
+    ports:
+      - '3000:3000'
+    volumes:
+      - ..:/app
+      - server_node_modules:/app/node_modules
+    restart: unless-stopped
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    # Ждём, пока server соберёт shared/dist (vite-alias ссылается на него), затем vite.
+    command: >
+      sh -c "npm install &&
+             until [ -f packages/shared/dist/index.js ]; do echo 'ожидаю сборку shared...'; sleep 1; done &&
+             npm run dev --workspace @video-chat-room/web -- --host 0.0.0.0"
+    environment:
+      # В compose-сети сервер доступен по имени сервиса, а не по localhost контейнера.
+      - DEV_SERVER_PROXY=http://server:3000
+      - CHOKIDAR_USEPOLLING=true
+    ports:
+      - '5173:5173'
+    depends_on:
+      - server
+    volumes:
+      - ..:/app
+      - web_node_modules:/app/node_modules
+    restart: unless-stopped
+
+volumes:
+  server_node_modules:
+  web_node_modules:
