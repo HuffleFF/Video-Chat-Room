@@ -1,81 +1,54 @@
-import { randomUUID } from 'node:crypto';
-
 import type { Server, Socket } from 'socket.io';
 
 import type {
-  ChatMessage,
   ClientToServerEvents,
   InterServerEvents,
   ServerToClientEvents,
   SocketData,
 } from '@video-chat-room/shared';
 
-import { toParticipantInfo } from '../domain/participant.js';
-import { RoomManager } from '../domain/room-manager.js';
-import { ChatThrottle } from '../lib/throttle.js';
-import { sanitizeName, validateMessage } from '../lib/validation.js';
+import type { ChatService } from '../services/chat-service.js';
+import type { RoomService } from '../services/room-service.js';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
 type IOSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
 
-/** Системное сообщение (вход/выход): только текст, без авторства. */
-function makeSystemMessage(text: string): ChatMessage {
-  return { id: randomUUID(), kind: 'system', text, ts: Date.now() };
+/** Сервисы доменной оркестрации, внедряемые из app.ts. */
+export interface SocketServices {
+  rooms: RoomService;
+  chat: ChatService;
 }
 
 /**
- * Подписать обработчики Socket.io: маршрутизация событий → доменные методы,
- * relay сигналинга 1:1, broadcast чата/системных событий в комнату (TDD §6, §7).
+ * Контроллер Socket.io (TDD §6, §7): только транспорт — принять событие, передать
+ * данные в сервис, разослать результат. Вся доменная логика — в services/.
  */
-export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
-  // Один throttle на сокет (анти-флуд чата).
-  const throttles = new Map<string, ChatThrottle>();
+export function registerSocketHandlers(io: IO, services: SocketServices): void {
+  const { rooms, chat } = services;
 
   io.on('connection', (socket: IOSocket) => {
-    throttles.set(socket.id, new ChatThrottle());
+    chat.register(socket.id);
     console.log(`[socket] connected: ${socket.id}`);
 
-    // 6.1 — вход в комнату: sanitize → атомарный лимит → ack → broadcast.
+    // 6.1 — вход в комнату.
     socket.on('join-room', ({ roomId, displayName }, ack) => {
-      const name = sanitizeName(displayName);
-      if (!name) {
-        ack({ ok: false, reason: 'INVALID_NAME' });
-        return;
-      }
-
-      const result = rooms.join(roomId, socket.id, name);
-      if (!result.ok) {
-        ack({ ok: false, reason: result.reason });
-        return;
-      }
-
-      const room = result.room;
-      const self = room.get(socket.id);
-      if (!self) {
-        ack({ ok: false, reason: 'ROOM_FULL' });
+      const outcome = rooms.join(roomId, socket.id, displayName);
+      if (!outcome.ok) {
+        ack({ ok: false, reason: outcome.reason });
         return;
       }
 
       socket.data.roomId = roomId;
-      socket.data.displayName = name;
+      socket.data.displayName = outcome.name;
       void socket.join(roomId);
 
-      // ack новичку: его id + текущий состав + история (включая системные сообщения).
-      ack({
-        ok: true,
-        selfId: socket.id,
-        participants: room.list().map(toParticipantInfo),
-        messages: room.messages,
-      });
-
-      // Остальным: новый участник + системное сообщение о входе (сохраняем в историю).
-      const sys = makeSystemMessage(`${name} присоединился к комнате`);
-      room.pushMessage(sys);
-      socket.to(roomId).emit('user-joined', toParticipantInfo(self));
-      socket.to(roomId).emit('system-message', { id: sys.id, text: sys.text, ts: sys.ts });
+      ack(outcome.ack);
+      socket.to(roomId).emit('user-joined', outcome.joined);
+      socket.to(roomId).emit('system-message', outcome.system);
     });
 
-    // 6.2 — relay сигналинга 1:1: адресуем получателю `to`, подставляя отправителя `from`.
+    // 6.2 — relay сигналинга 1:1. Чистый транспорт без домена → без сервиса:
+    // подставляем отправителя `from` и адресуем получателю `to`.
     socket.on('signal-offer', ({ to, sdp }) => {
       io.to(to).emit('signal-offer', { from: socket.id, sdp });
     });
@@ -86,80 +59,46 @@ export function registerSocketHandlers(io: IO, rooms: RoomManager): void {
       io.to(to).emit('signal-ice', { from: socket.id, candidate });
     });
 
-    // 6.3 — чат: throttle → валидация → история → broadcast всем в комнате.
+    // 6.3 — чат.
     socket.on('chat-message', ({ text }) => {
       const roomId = socket.data.roomId;
       const authorName = socket.data.displayName;
       if (!roomId || !authorName) return; // не в комнате — игнорируем
 
-      // Анти-флуд: молча отбрасываем сверхлимитные сообщения.
-      if (throttles.get(socket.id)?.tryConsume() === false) return;
-
-      const valid = validateMessage(text);
-      if (!valid.ok) {
+      const outcome = chat.handle(roomId, socket.id, authorName, text);
+      if (outcome.status === 'invalid') {
         socket.emit('server-error', { code: 'INVALID_MESSAGE', message: 'Некорректное сообщение' });
-        return;
+      } else if (outcome.status === 'ok') {
+        io.to(roomId).emit('chat-message', outcome.message);
       }
-
-      const room = rooms.getRoom(roomId);
-      if (!room) return;
-
-      const msg: ChatMessage = {
-        id: randomUUID(),
-        kind: 'user',
-        authorName,
-        text: valid.text,
-        ts: Date.now(),
-      };
-      room.pushMessage(msg);
-      io.to(roomId).emit('chat-message', {
-        id: msg.id,
-        authorName,
-        text: msg.text,
-        ts: msg.ts,
-      });
     });
 
-    // 6.4 — медиа-статус: обновляем флаги участника и шлём остальным.
-    socket.on('media-state', ({ micEnabled, cameraEnabled }) => {
+    // 6.4 — медиа-статус.
+    socket.on('media-state', (flags) => {
       const roomId = socket.data.roomId;
       if (!roomId) return;
-      const participant = rooms.getRoom(roomId)?.get(socket.id);
-      if (!participant) return;
-
-      participant.micEnabled = micEnabled;
-      participant.cameraEnabled = cameraEnabled;
-      socket.to(roomId).emit('media-state', { id: socket.id, micEnabled, cameraEnabled });
+      const outcome = rooms.setMediaState(roomId, socket.id, flags);
+      if (outcome.ok) socket.to(roomId).emit('media-state', outcome.broadcast);
     });
 
-    // 6.5 — выход из комнаты (общий для leave-room и disconnect).
+    // 6.5 — выход (общий для leave-room и disconnect).
     function leaveCurrentRoom(): void {
       const roomId = socket.data.roomId;
       if (!roomId) return;
-      const name = socket.data.displayName ?? 'Участник';
 
-      // Удаляем участника; комната удаляется из памяти, если опустела.
-      rooms.leave(roomId, socket.id);
+      const outcome = rooms.leave(roomId, socket.id, socket.data.displayName);
       void socket.leave(roomId);
       socket.data.roomId = undefined;
 
-      // Остальным: участник вышел.
-      socket.to(roomId).emit('user-left', { id: socket.id });
-
-      // Системное сообщение — только если комната ещё жива (есть кому показать/хранить).
-      const room = rooms.getRoom(roomId);
-      if (room) {
-        const sys = makeSystemMessage(`${name} покинул комнату`);
-        room.pushMessage(sys);
-        socket.to(roomId).emit('system-message', { id: sys.id, text: sys.text, ts: sys.ts });
-      }
+      socket.to(roomId).emit('user-left', outcome.left);
+      if (outcome.system) socket.to(roomId).emit('system-message', outcome.system);
     }
 
     socket.on('leave-room', leaveCurrentRoom);
 
     socket.on('disconnect', () => {
       leaveCurrentRoom();
-      throttles.delete(socket.id);
+      chat.forget(socket.id);
       console.log(`[socket] disconnected: ${socket.id}`);
     });
   });

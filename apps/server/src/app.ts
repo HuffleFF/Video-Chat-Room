@@ -14,6 +14,8 @@ import type {
 
 import { config } from './config.js';
 import { RoomManager } from './domain/room-manager.js';
+import { ChatService } from './services/chat-service.js';
+import { RoomService } from './services/room-service.js';
 import { registerSocketHandlers } from './socket/handlers.js';
 
 type AppIo = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
@@ -51,8 +53,12 @@ export function createAppServer(): AppServer {
     });
   });
 
-  const rooms = new RoomManager();
-  registerSocketHandlers(io, rooms);
+  // Домен (in-memory реестр комнат) → сервисы оркестрации → контроллер сокетов.
+  const roomManager = new RoomManager();
+  registerSocketHandlers(io, {
+    rooms: new RoomService(roomManager),
+    chat: new ChatService(roomManager),
+  });
 
   return { httpServer, io };
 }
