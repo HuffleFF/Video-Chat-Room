@@ -7,6 +7,10 @@
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "paths": {
+      // Прямой путь к dist: web-typecheck не зависит от workspace-симлинка
+      // node_modules/@video-chat-room/shared. Важно для сборки в чистом контейнере —
+      // без paths `tsc --noEmit` в docker build падает (TS2307). Не удалять,
+      // несмотря на пометку редактора об «избыточности».
       "@video-chat-room/shared": ["../../packages/shared/dist/index.d.ts"]
     }
   },
