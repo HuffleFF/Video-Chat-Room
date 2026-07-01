@@ -46,6 +46,7 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
   const localMedia = useLocalMedia({
     onMediaState: (flags) => socket.emit('media-state', flags),
     onVideoTrackChanged: (track) => pcm.replaceVideoTrack(track),
+    onAudioTrackChanged: (track) => pcm.replaceAudioTrack(track),
   });
 
   const [connectionState, setConnectionState] = useState<ConnectionState>('idle');

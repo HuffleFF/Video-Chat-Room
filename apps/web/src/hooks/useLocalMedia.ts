@@ -38,7 +38,12 @@ export interface UseLocalMediaOptions {
    * null при выключении/потере). PeerConnectionManager (задача 11) делает replaceTrack.
    */
   onVideoTrackChanged?: (track: MediaStreamTrack | null) => void;
+  /** Аналогично для аудио: новый трек при позднем включении микрофона. */
+  onAudioTrackChanged?: (track: MediaStreamTrack | null) => void;
 }
+
+/** Устройство, доступ к которому заблокирован при попытке включить (для уведомления). */
+export type BlockedDevice = 'mic' | 'camera';
 
 export interface LocalMedia {
   /** Локальный медиапоток (камера+микрофон) или null, если доступа нет. */
@@ -46,8 +51,12 @@ export interface LocalMedia {
   micEnabled: boolean;
   cameraEnabled: boolean;
   error: LocalMediaError | null;
+  /** Устройство, которое не удалось включить из-за блокировки (для уведомления). */
+  deviceBlocked: BlockedDevice | null;
   toggleMic: () => void;
   toggleCamera: () => Promise<void>;
+  /** Скрыть уведомление о блокировке устройства. */
+  clearDeviceBlocked: () => void;
 }
 
 /**
@@ -60,6 +69,8 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
   const [micEnabled, setMicEnabled] = useState(false);
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [error, setError] = useState<LocalMediaError | null>(null);
+  const [deviceBlocked, setDeviceBlocked] = useState<BlockedDevice | null>(null);
+  const clearDeviceBlocked = useCallback(() => setDeviceBlocked(null), []);
 
   // Рефы-зеркала флагов: emit media-state читает актуальные значения без устаревших замыканий.
   const micRef = useRef(false);
@@ -76,9 +87,11 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
   // Колбэки потребителя держим в рефах — обработчики/тумблеры остаются стабильными.
   const onMediaStateRef = useRef(options.onMediaState);
   const onVideoTrackChangedRef = useRef(options.onVideoTrackChanged);
+  const onAudioTrackChangedRef = useRef(options.onAudioTrackChanged);
   useEffect(() => {
     onMediaStateRef.current = options.onMediaState;
     onVideoTrackChangedRef.current = options.onVideoTrackChanged;
+    onAudioTrackChangedRef.current = options.onAudioTrackChanged;
   });
 
   const emitMediaState = useCallback(() => {
@@ -86,6 +99,9 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
   }, []);
   const notifyVideoTrack = useCallback((track: MediaStreamTrack | null) => {
     onVideoTrackChangedRef.current?.(track);
+  }, []);
+  const notifyAudioTrack = useCallback((track: MediaStreamTrack | null) => {
+    onAudioTrackChangedRef.current?.(track);
   }, []);
 
   // 10.5 — потеря устройства: трек завершился сам (выдернули камеру, отозвали доступ).
@@ -166,15 +182,38 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     };
   }, [applyMic, applyCam, wireEnded]);
 
-  // 10.2 — микрофон: дешёвый тумблер через enabled (трек/устройство не освобождаем).
-  const toggleMic = useCallback((): void => {
+  // 10.2 — микрофон: если трек есть — дешёвый тумблер через enabled; если трека нет
+  // (доступ не был получен) и включаем — пытаемся взять микрофон заново, а при
+  // блокировке в браузере показываем уведомление.
+  const toggleMic = useCallback(async (): Promise<void> => {
     const audioTrack = streamRef.current?.getAudioTracks()[0];
-    if (!audioTrack) return;
-    const next = !audioTrack.enabled;
-    audioTrack.enabled = next;
-    applyMic(next);
-    emitMediaState();
-  }, [applyMic, emitMediaState]);
+    if (audioTrack) {
+      const next = !audioTrack.enabled;
+      audioTrack.enabled = next;
+      applyMic(next);
+      emitMediaState();
+      return;
+    }
+
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const newTrack = media.getAudioTracks()[0];
+      if (!newTrack) return;
+
+      if (streamRef.current) {
+        streamRef.current.addTrack(newTrack);
+      } else {
+        streamRef.current = media;
+        setStream(media);
+      }
+      wireEnded(newTrack);
+      notifyAudioTrack(newTrack);
+      applyMic(true);
+      emitMediaState();
+    } catch {
+      setDeviceBlocked('mic');
+    }
+  }, [applyMic, emitMediaState, notifyAudioTrack, wireEnded]);
 
   // 10.3 — камера: при выключении ОСВОБОЖДАЕМ устройство (stop + replaceTrack(null)),
   // чтобы гасла лампочка; при включении заново берём камеру и подменяем трек у пиров.
@@ -208,9 +247,19 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
       applyCam(true);
       emitMediaState();
     } catch {
-      setError('other');
+      // Не удалось включить камеру (чаще всего — доступ заблокирован в браузере).
+      setDeviceBlocked('camera');
     }
   }, [applyCam, emitMediaState, notifyVideoTrack, wireEnded]);
 
-  return { stream, micEnabled, cameraEnabled, error, toggleMic, toggleCamera };
+  return {
+    stream,
+    micEnabled,
+    cameraEnabled,
+    error,
+    deviceBlocked,
+    toggleMic,
+    toggleCamera,
+    clearDeviceBlocked,
+  };
 }

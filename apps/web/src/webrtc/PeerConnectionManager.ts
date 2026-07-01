@@ -49,6 +49,8 @@ export class PeerConnectionManager {
   private readonly peers = new Map<string, RTCPeerConnection>();
   /** Зарезервированный видео-sender на пира — для replaceTrack без ренеготиации (задача 11.4). */
   private readonly videoSenders = new Map<string, RTCRtpSender>();
+  /** Зарезервированный аудио-sender на пира — для позднего включения микрофона. */
+  private readonly audioSenders = new Map<string, RTCRtpSender>();
   /** ICE-кандидаты, пришедшие до setRemoteDescription — применяем после. */
   private readonly pendingIce = new Map<string, IceCandidate[]>();
   private localStream: MediaStream | null = null;
@@ -122,6 +124,18 @@ export class PeerConnectionManager {
     }
   }
 
+  /**
+   * Подменить локальный аудиотрек у всех пиров (позднее включение микрофона —
+   * useLocalMedia.onAudioTrackChanged). Аудио-sender зарезервирован при создании пира.
+   */
+  replaceAudioTrack(track: MediaStreamTrack | null): void {
+    for (const sender of this.audioSenders.values()) {
+      void sender.replaceTrack(track).catch((err) => {
+        console.warn('[pcm] replaceTrack (audio) не удался', err);
+      });
+    }
+  }
+
   // ───────────────────────── внутреннее ─────────────────────────
 
   /** Создать RTCPeerConnection и навесить хендлеры (локальные треки добавляются отдельно). */
@@ -170,13 +184,12 @@ export class PeerConnectionManager {
     if (stream) {
       for (const track of stream.getTracks()) pc.addTrack(track, stream);
     }
-    // Видео-sender: если камера включена — это sender добавленного трека; если выключена —
-    // резервируем трансивер, чтобы потом включить камеру через replaceTrack.
-    let videoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
-    if (!videoSender) {
-      videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
-    }
+    // Резервируем sender'ы для видео и аудио: если устройство включено — это sender
+    // добавленного трека; если выключено/запрещено — трансивер, чтобы позже включить
+    // камеру/микрофон через replaceTrack без ренеготиации.
+    const videoSender = this.reserveSender(pc, 'video');
     this.videoSenders.set(peerId, videoSender);
+    this.audioSenders.set(peerId, this.reserveSender(pc, 'audio'));
     // Пока получатель не прислал запрос — дефолт по числу пиров, применяем сразу,
     // чтобы не было окна с некапнутым битрейтом; бюджет уточнит пересчёт.
     if (!this.requestedTiers.has(peerId)) {
@@ -186,6 +199,22 @@ export class PeerConnectionManager {
     this.applyTier(videoSender, tier);
     this.appliedTiers.set(peerId, tier);
     this.scheduleAllocation();
+  }
+
+  /**
+   * Найти или зарезервировать sender нужного вида. Если у нас есть трек — берём его
+   * sender; если из входящего оффера уже есть трансивер этого вида без нашего трека —
+   * переиспользуем его sender (иначе addTransceiver создал бы лишний m-line и сломал
+   * согласование); иначе создаём новый sendrecv-трансивер.
+   */
+  private reserveSender(pc: RTCPeerConnection, kind: 'audio' | 'video'): RTCRtpSender {
+    const withTrack = pc.getSenders().find((s) => s.track?.kind === kind);
+    if (withTrack) return withTrack;
+    const fromOffer = pc
+      .getTransceivers()
+      .find((t) => t.receiver.track?.kind === kind && !t.sender.track);
+    if (fromOffer) return fromOffer.sender;
+    return pc.addTransceiver(kind, { direction: 'sendrecv' }).sender;
   }
 
   // ─────────────────── качество видео: receiver-driven + бюджет аплинка ───────────────────
@@ -363,6 +392,7 @@ export class PeerConnectionManager {
     pc.close();
     this.peers.delete(peerId);
     this.videoSenders.delete(peerId);
+    this.audioSenders.delete(peerId);
     this.pendingIce.delete(peerId);
     this.requestedTiers.delete(peerId);
     this.appliedTiers.delete(peerId);

@@ -9,7 +9,7 @@ import { ControlBar } from '../components/ControlBar';
 import { ParticipantList, type ParticipantItem } from '../components/ParticipantList';
 import { VideoGrid, type GridTile } from '../components/VideoGrid';
 import { VideoTile } from '../components/VideoTile';
-import type { LocalMediaError } from '../hooks/useLocalMedia';
+import type { BlockedDevice, LocalMediaError } from '../hooks/useLocalMedia';
 import { useRoom } from '../hooks/useRoom';
 import screen from '../styles/Screen.module.scss';
 
@@ -30,6 +30,13 @@ function displayTierFor(peerId: string, layout: StageLayout, remoteCount: number
   if (remoteCount <= 1) return 'high';
   if (layout.mode === 'spotlight') return layout.focusedId === peerId ? 'high' : 'low';
   return 'mid';
+}
+
+/** Текст уведомления о заблокированном устройстве при попытке его включить. */
+function deviceBlockedText(device: BlockedDevice): string {
+  return device === 'mic'
+    ? 'Доступ к микрофону недоступен. Проверьте разрешения браузера.'
+    : 'Доступ к камере недоступен. Проверьте разрешения браузера.';
 }
 
 /** Текст баннера по причине отказа в доступе к устройствам. */
@@ -94,6 +101,14 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     for (const p of peers) tiers.set(p.id, displayTierFor(p.id, layout, peers.length));
     setDisplayTiers(tiers);
   }, [peers, layout, setDisplayTiers]);
+
+  // Уведомление о заблокированном устройстве гаснет само через 6с.
+  const { deviceBlocked, clearDeviceBlocked } = localMedia;
+  useEffect(() => {
+    if (!deviceBlocked) return;
+    const t = setTimeout(clearDeviceBlocked, 6000);
+    return () => clearTimeout(t);
+  }, [deviceBlocked, clearDeviceBlocked]);
 
   if (joinError === 'ROOM_FULL') {
     return (
@@ -185,6 +200,12 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
             onClose={() => setMediaBannerDismissed(true)}
           >
             {mediaErrorText(localMedia.error)}
+          </Banner>
+        )}
+
+        {localMedia.deviceBlocked && (
+          <Banner tone="error" onClose={localMedia.clearDeviceBlocked}>
+            {deviceBlockedText(localMedia.deviceBlocked)}
           </Banner>
         )}
 
