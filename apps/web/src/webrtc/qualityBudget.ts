@@ -19,6 +19,11 @@ export const UPLINK_BUDGET = 2_000_000;
 export const TIER_RANK: Record<QualityTier, number> = { low: 0, mid: 1, high: 2 };
 const LOWER: Record<QualityTier, QualityTier> = { high: 'mid', mid: 'low', low: 'low' };
 
+/** Меньший (более низкий) из двух тиров. */
+export function minTier(a: QualityTier, b: QualityTier): QualityTier {
+  return TIER_RANK[a] <= TIER_RANK[b] ? a : b;
+}
+
 /** Дефолтный тир до прихода запроса от получателя — по числу исходящих потоков. */
 export function defaultTier(peerCount: number): QualityTier {
   if (peerCount <= 1) return 'high';

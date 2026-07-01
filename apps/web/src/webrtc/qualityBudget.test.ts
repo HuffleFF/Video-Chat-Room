@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { QualityTier } from '@video-chat-room/shared';
 
-import { allocate, defaultTier, UPLINK_BUDGET } from './qualityBudget';
+import { allocate, defaultTier, minTier, UPLINK_BUDGET } from './qualityBudget';
 
 const m = (obj: Record<string, QualityTier>): Map<string, QualityTier> =>
   new Map(Object.entries(obj));
@@ -51,5 +51,13 @@ describe('qualityBudget.defaultTier', () => {
     assert.equal(defaultTier(1), 'high');
     assert.equal(defaultTier(2), 'mid');
     assert.equal(defaultTier(3), 'low');
+  });
+});
+
+describe('qualityBudget.minTier', () => {
+  it('возвращает более низкий тир', () => {
+    assert.equal(minTier('high', 'low'), 'low');
+    assert.equal(minTier('mid', 'high'), 'mid');
+    assert.equal(minTier('high', 'high'), 'high');
   });
 });
