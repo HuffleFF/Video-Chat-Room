@@ -2,6 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MediaFlags } from '@video-chat-room/shared';
 
+/**
+ * Желаемые параметры видеозахвата (F-06; качество на усмотрение разработчика, PRD §Non-Goals).
+ * Только `ideal` — это подсказки, а не жёсткие требования: браузер отдаст ближайшее
+ * поддерживаемое и НЕ бросит OverconstrainedError, поэтому fallback-логика не срабатывает зря.
+ */
+const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  frameRate: { ideal: 30 },
+};
+
+/** Подсказка кодеку: приоритет плавности движения (типичный кейс видеозвонка). */
+function hintVideoTrack(track: MediaStreamTrack): void {
+  track.contentHint = 'motion';
+}
+
 /** Категория ошибки доступа к медиаустройствам (для понятного UX). */
 export type LocalMediaError = 'denied' | 'notfound' | 'novideo' | 'other';
 
@@ -99,13 +115,17 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     void (async () => {
       // 1) пытаемся получить и камеру, и микрофон.
       try {
-        const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        const media = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: VIDEO_CONSTRAINTS,
+        });
         if (cancelled) {
           media.getTracks().forEach((t) => t.stop());
           return;
         }
         streamRef.current = media;
         setStream(media);
+        media.getVideoTracks().forEach(hintVideoTrack);
         media.getTracks().forEach(wireEnded);
         applyMic(true);
         applyCam(true);
@@ -172,9 +192,10 @@ export function useLocalMedia(options: UseLocalMediaOptions = {}): LocalMedia {
     }
 
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: true });
+      const media = await navigator.mediaDevices.getUserMedia({ video: VIDEO_CONSTRAINTS });
       const newTrack = media.getVideoTracks()[0];
       if (!newTrack) return;
+      hintVideoTrack(newTrack);
 
       if (streamRef.current) {
         streamRef.current.addTrack(newTrack);

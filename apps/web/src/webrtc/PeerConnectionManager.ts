@@ -11,6 +11,15 @@ import type { AppSocket } from '../signaling/socketClient';
 
 import { getIceServers } from './iceConfig';
 
+/**
+ * Потолок исходящего видео на одного пира. В mesh каждый клиент шлёт до 3 копий
+ * своего видео, поэтому кап удерживает суммарный аплинк в разумных рамках и не
+ * даёт картинке рассыпаться в артефакты при нехватке полосы. PRD битрейт не
+ * нормирует — значение на усмотрение разработчика (design §13, setParameters).
+ */
+const MAX_VIDEO_BITRATE = 1_200_000; // ~1.2 Мбит/с
+const MAX_VIDEO_FRAMERATE = 30;
+
 export interface PeerConnectionManagerOptions {
   socket: AppSocket;
   /** Удалённый поток пира (или null, если соединение закрылось). */
@@ -129,6 +138,24 @@ export class PeerConnectionManager {
       videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     }
     this.videoSenders.set(peerId, videoSender);
+    this.capVideoBitrate(videoSender);
+  }
+
+  /**
+   * Ограничить исходящий видеопоток по битрейту и FPS через RTCRtpSender.setParameters.
+   * Не требует ренеготиации. Если encodings ещё не заполнены — заводим одну запись.
+   */
+  private capVideoBitrate(sender: RTCRtpSender): void {
+    const params = sender.getParameters();
+    // encodings может быть пустым до первой ренеготиации — заводим одну запись,
+    // сохранив возможные существующие параметры первого слоя.
+    const [first = {}, ...rest] = params.encodings ?? [];
+    first.maxBitrate = MAX_VIDEO_BITRATE;
+    first.maxFramerate = MAX_VIDEO_FRAMERATE;
+    params.encodings = [first, ...rest];
+    void sender.setParameters(params).catch((err) => {
+      console.warn('[pcm] setParameters (кап битрейта) не удался', err);
+    });
   }
 
   /** Закрыть соединение с пиром и освободить ресурсы. */
