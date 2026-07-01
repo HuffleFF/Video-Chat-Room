@@ -36,6 +36,14 @@
   color: var(--accent);
 }
 
+/* Порядковый номер при совпадении ников (#1, #2…). Мельче и приглушённее ника. */
+.authorTag {
+  margin-left: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .form {
   display: flex;
   gap: 8px;

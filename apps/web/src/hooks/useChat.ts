@@ -31,6 +31,7 @@ export function chatReducer(state: ChatMessage[], action: ChatAction): ChatMessa
         {
           id: action.payload.id,
           kind: 'user',
+          authorId: action.payload.authorId,
           authorName: action.payload.authorName,
           text: action.payload.text,
           ts: action.payload.ts,

@@ -44,6 +44,8 @@ export interface ChatMessage {
   kind: ChatMessageKind;
   /** Только для `kind === 'user'`. */
   authorName?: string;
+  /** Только для `kind === 'user'`: socketId автора — различает одинаковые ники. */
+  authorId?: string;
   /** Текст: sanitized, непустой после trim, ≤ MAX_MESSAGE_LEN. */
   text: string;
   ts: number;

@@ -15,10 +15,17 @@ describe('chatReducer', () => {
   it('user добавляет пользовательское сообщение', () => {
     const s = chatReducer([], {
       type: 'user',
-      payload: { id: 'm2', authorName: 'Alice', text: 'привет', ts: 2 },
+      payload: { id: 'm2', authorId: 's1', authorName: 'Alice', text: 'привет', ts: 2 },
     });
     assert.equal(s.length, 1);
-    assert.deepEqual(s[0], { id: 'm2', kind: 'user', authorName: 'Alice', text: 'привет', ts: 2 });
+    assert.deepEqual(s[0], {
+      id: 'm2',
+      kind: 'user',
+      authorId: 's1',
+      authorName: 'Alice',
+      text: 'привет',
+      ts: 2,
+    });
   });
 
   it('system добавляет системное сообщение без авторства', () => {
@@ -32,9 +39,12 @@ describe('chatReducer', () => {
   it('сообщения добавляются в порядке поступления', () => {
     let s = chatReducer([], {
       type: 'user',
-      payload: { id: 'a', authorName: 'A', text: '1', ts: 1 },
+      payload: { id: 'a', authorId: 's1', authorName: 'A', text: '1', ts: 1 },
     });
-    s = chatReducer(s, { type: 'user', payload: { id: 'b', authorName: 'B', text: '2', ts: 2 } });
+    s = chatReducer(s, {
+      type: 'user',
+      payload: { id: 'b', authorId: 's2', authorName: 'B', text: '2', ts: 2 },
+    });
     assert.deepEqual(
       s.map((m) => m.id),
       ['a', 'b'],

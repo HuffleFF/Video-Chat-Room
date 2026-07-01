@@ -12,6 +12,6 @@ export function makeSystemMessage(text: string): ChatMessage {
   return { id: randomUUID(), kind: 'system', text, ts: Date.now() };
 }
 
-export function makeUserMessage(authorName: string, text: string): ChatMessage {
-  return { id: randomUUID(), kind: 'user', authorName, text, ts: Date.now() };
+export function makeUserMessage(authorId: string, authorName: string, text: string): ChatMessage {
+  return { id: randomUUID(), kind: 'user', authorId, authorName, text, ts: Date.now() };
 }

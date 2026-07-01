@@ -45,8 +45,11 @@ export class ChatService {
     const room = this.rooms.getRoom(roomId);
     if (!room) return { status: 'dropped' };
 
-    const msg = makeUserMessage(authorName, valid.text);
+    const msg = makeUserMessage(socketId, authorName, valid.text);
     room.pushMessage(msg);
-    return { status: 'ok', message: { id: msg.id, authorName, text: msg.text, ts: msg.ts } };
+    return {
+      status: 'ok',
+      message: { id: msg.id, authorId: socketId, authorName, text: msg.text, ts: msg.ts },
+    };
   }
 }

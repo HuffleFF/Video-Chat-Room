@@ -20,6 +20,8 @@ describe('ChatService', () => {
     if (r.status !== 'ok') return;
     assert.equal(r.message.text, 'привет');
     assert.equal(r.message.authorName, 'Alice');
+    assert.equal(r.message.authorId, 's1'); // socketId различает одинаковые ники
+
     assert.equal(mgr.getRoom('r')?.messages.length, 1);
   });
 

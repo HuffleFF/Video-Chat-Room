@@ -125,6 +125,7 @@ export interface SignalIcePayloadS2C {
 /** Пользовательское сообщение чата (broadcast всем в комнате). */
 export interface ChatMessagePayloadS2C {
   id: string;
+  authorId: string;
   authorName: string;
   text: string;
   ts: number;
