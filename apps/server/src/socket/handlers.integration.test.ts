@@ -122,6 +122,21 @@ describe('Socket.io integration', () => {
     assert.notEqual(fromB.authorId, a.id); // различает тёзок
   });
 
+  it('request-quality: relay адресно с подстановкой from', async () => {
+    const a = connect();
+    const b = connect();
+    await Promise.all([waitConnect(a), waitConnect(b)]);
+    await join(a, 'q', 'Alice');
+    await join(b, 'q', 'Bob');
+
+    // B просит A слать ему видео в низком тире — A должен получить {from:B, tier}.
+    const aGot = once(a, 'request-quality');
+    b.emit('request-quality', { to: a.id, tier: 'low' });
+    const req = await aGot;
+    assert.equal(req.from, b.id);
+    assert.equal(req.tier, 'low');
+  });
+
   it('media-state: рассылается остальным', async () => {
     const a = connect();
     const b = connect();

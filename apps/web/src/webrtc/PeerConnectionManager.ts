@@ -1,5 +1,7 @@
 import type {
   IceCandidate,
+  QualityTier,
+  RequestQualityPayloadS2C,
   SignalAnswerPayloadS2C,
   SignalIcePayloadS2C,
   SignalOfferPayloadS2C,
@@ -10,22 +12,15 @@ import type {
 import type { AppSocket } from '../signaling/socketClient';
 
 import { getIceServers } from './iceConfig';
+import { allocate, defaultTier, TIER_PARAMS, TIER_RANK } from './qualityBudget';
 
 const MAX_VIDEO_FRAMERATE = 30;
-
-/**
- * Профиль исходящего видео по числу исходящих потоков (= число пиров) в mesh.
- * Каждый участник шлёт свою камеру каждому отдельным потоком, поэтому при росте
- * комнаты снижаем разрешение (scaleResolutionDownBy от 720p-захвата) и битрейт
- * каждого потока — так суммарный аплинк держится ~постоянным (~1.2–1.4 Мбит/с) и
- * не наступает конгестия, из-за которой оценщик полосы душит битрейт до нуля.
- * PRD битрейт не нормирует — значения на усмотрение разработчика (design §13).
- */
-function videoTier(peerCount: number): { maxBitrate: number; scaleResolutionDownBy: number } {
-  if (peerCount <= 1) return { maxBitrate: 1_200_000, scaleResolutionDownBy: 1 }; // 720p
-  if (peerCount === 2) return { maxBitrate: 700_000, scaleResolutionDownBy: 1.5 }; // ~480p
-  return { maxBitrate: 400_000, scaleResolutionDownBy: 2 }; // ~360p, 3+ пиров
-}
+/** Коалесценция запросов получателя перед отправкой (быстрые клики по раскладке). */
+const REQUEST_DEBOUNCE_MS = 300;
+/** Коалесценция пересчёта бюджета отправителем. */
+const ALLOC_DEBOUNCE_MS = 400;
+/** Повышение качества применяем, только если улучшение продержалось это время. */
+const UPGRADE_HOLD_MS = 2000;
 
 export interface PeerConnectionManagerOptions {
   socket: AppSocket;
@@ -51,6 +46,17 @@ export class PeerConnectionManager {
   private readonly pendingIce = new Map<string, IceCandidate[]>();
   private localStream: MediaStream | null = null;
 
+  /** Роль отправителя: тир, который каждый получатель попросил слать ЕМУ. */
+  private readonly requestedTiers = new Map<string, QualityTier>();
+  /** Роль отправителя: тир, реально применённый к sender на каждого пира. */
+  private readonly appliedTiers = new Map<string, QualityTier>();
+  /** Роль получателя: последний тир, запрошенный у каждого пира (без дублей). */
+  private readonly sentTiers = new Map<string, QualityTier>();
+  private pendingDisplayTiers: Map<string, QualityTier> | null = null;
+  private requestTimer: ReturnType<typeof setTimeout> | null = null;
+  private allocTimer: ReturnType<typeof setTimeout> | null = null;
+  private upgradeTimer: ReturnType<typeof setTimeout> | null = null;
+
   constructor(options: PeerConnectionManagerOptions) {
     this.socket = options.socket;
     this.onRemoteStream = options.onRemoteStream;
@@ -65,15 +71,21 @@ export class PeerConnectionManager {
     this.socket.on('signal-offer', this.handleOffer);
     this.socket.on('signal-answer', this.handleAnswer);
     this.socket.on('signal-ice', this.handleIce);
+    this.socket.on('request-quality', this.handleRequestQuality);
   }
 
-  /** Остановить: отписаться и закрыть все соединения. */
+  /** Остановить: отписаться, погасить таймеры и закрыть все соединения. */
   stop(): void {
     this.socket.off('user-joined', this.handleUserJoined);
     this.socket.off('user-left', this.handleUserLeft);
     this.socket.off('signal-offer', this.handleOffer);
     this.socket.off('signal-answer', this.handleAnswer);
     this.socket.off('signal-ice', this.handleIce);
+    this.socket.off('request-quality', this.handleRequestQuality);
+    for (const timer of [this.requestTimer, this.allocTimer, this.upgradeTimer]) {
+      if (timer) clearTimeout(timer);
+    }
+    this.requestTimer = this.allocTimer = this.upgradeTimer = null;
     for (const peerId of [...this.peers.keys()]) this.closePeer(peerId);
   }
 
@@ -83,10 +95,13 @@ export class PeerConnectionManager {
    * `null` — камера выключена; новый трек — включена.
    */
   replaceVideoTrack(track: MediaStreamTrack | null): void {
-    for (const sender of this.videoSenders.values()) {
+    for (const [peerId, sender] of this.videoSenders) {
       void sender.replaceTrack(track).catch((err) => {
         console.warn('[pcm] replaceTrack не удался', err);
       });
+      // При включении камеры возвращаем ранее рассчитанный тир на новый трек.
+      const tier = this.appliedTiers.get(peerId);
+      if (track && tier) this.applyTier(sender, tier);
     }
   }
 
@@ -145,28 +160,111 @@ export class PeerConnectionManager {
       videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     }
     this.videoSenders.set(peerId, videoSender);
-    // Новый пир меняет число исходящих потоков — пересчитываем профиль у всех.
-    this.refreshVideoTiers();
+    // Пока получатель не прислал запрос — дефолт по числу пиров, применяем сразу,
+    // чтобы не было окна с некапнутым битрейтом; бюджет уточнит пересчёт.
+    if (!this.requestedTiers.has(peerId)) {
+      this.requestedTiers.set(peerId, defaultTier(this.videoSenders.size));
+    }
+    const tier = this.requestedTiers.get(peerId)!;
+    this.applyTier(videoSender, tier);
+    this.appliedTiers.set(peerId, tier);
+    this.scheduleAllocation();
+  }
+
+  // ─────────────────── качество видео: receiver-driven + бюджет аплинка ───────────────────
+
+  /**
+   * Роль получателя: сообщить, в каком размере мы показываем каждого пира.
+   * Дебаунсим и шлём `request-quality` только при смене тира — отправитель под них
+   * подстроит своё исходящее видео (крупная плитка → чётче, мелкая → экономнее).
+   */
+  updateDisplayTiers(tiers: Map<string, QualityTier>): void {
+    this.pendingDisplayTiers = tiers;
+    if (this.requestTimer) return;
+    this.requestTimer = setTimeout(() => {
+      this.requestTimer = null;
+      this.flushDisplayTiers();
+    }, REQUEST_DEBOUNCE_MS);
+  }
+
+  private flushDisplayTiers(): void {
+    const tiers = this.pendingDisplayTiers;
+    this.pendingDisplayTiers = null;
+    if (!tiers) return;
+    for (const [peerId, tier] of tiers) {
+      if (this.sentTiers.get(peerId) === tier) continue;
+      this.sentTiers.set(peerId, tier);
+      this.socket.emit('request-quality', { to: peerId, tier });
+    }
+  }
+
+  /** Роль отправителя: получатель попросил слать ему видео в тире `tier`. */
+  private readonly handleRequestQuality = (payload: RequestQualityPayloadS2C): void => {
+    if (!(payload.tier in TIER_PARAMS)) return; // защита от мусора
+    this.requestedTiers.set(payload.from, payload.tier);
+    this.scheduleAllocation();
+  };
+
+  private scheduleAllocation(): void {
+    if (this.allocTimer) return;
+    this.allocTimer = setTimeout(() => {
+      this.allocTimer = null;
+      this.runAllocation();
+    }, ALLOC_DEBOUNCE_MS);
   }
 
   /**
-   * Пересчитать профиль видео (разрешение/битрейт) у всех senders под текущее
-   * число пиров. Вызывается при входе/выходе участника. setParameters не требует
-   * ренеготиации; encodings может быть пустым до неё — заводим одну запись.
+   * Пересчитать гранты под бюджет и применить. Понижения — сразу (быстро снять
+   * конгестию, когда пира смотрят многие). Повышения — отложенно (UPGRADE_HOLD_MS),
+   * чтобы не дёргать качество у границы бюджета; по таймеру повышение перепроверяется
+   * по текущему состоянию и применяется, если всё ещё актуально.
    */
-  private refreshVideoTiers(): void {
-    const tier = videoTier(this.videoSenders.size);
-    for (const sender of this.videoSenders.values()) {
-      const params = sender.getParameters();
-      const [first = {}, ...rest] = params.encodings ?? [];
-      first.maxBitrate = tier.maxBitrate;
-      first.maxFramerate = MAX_VIDEO_FRAMERATE;
-      first.scaleResolutionDownBy = tier.scaleResolutionDownBy;
-      params.encodings = [first, ...rest];
-      void sender.setParameters(params).catch((err) => {
-        console.warn('[pcm] setParameters (профиль видео) не удался', err);
-      });
+  private runAllocation(): void {
+    const granted = allocate(this.requestedTiers);
+    let hasPendingUpgrade = false;
+    for (const [peerId, sender] of this.videoSenders) {
+      const target = granted.get(peerId) ?? defaultTier(this.videoSenders.size);
+      const applied = this.appliedTiers.get(peerId) ?? 'mid';
+      if (TIER_RANK[target] <= TIER_RANK[applied]) {
+        this.applyTier(sender, target);
+        this.appliedTiers.set(peerId, target);
+      } else {
+        hasPendingUpgrade = true;
+      }
     }
+    if (hasPendingUpgrade && !this.upgradeTimer) {
+      this.upgradeTimer = setTimeout(() => {
+        this.upgradeTimer = null;
+        this.applyUpgrades();
+      }, UPGRADE_HOLD_MS);
+    }
+  }
+
+  private applyUpgrades(): void {
+    const granted = allocate(this.requestedTiers);
+    for (const [peerId, sender] of this.videoSenders) {
+      const target = granted.get(peerId) ?? defaultTier(this.videoSenders.size);
+      const applied = this.appliedTiers.get(peerId) ?? 'mid';
+      if (TIER_RANK[target] > TIER_RANK[applied]) {
+        this.applyTier(sender, target);
+        this.appliedTiers.set(peerId, target);
+      }
+    }
+  }
+
+  /** Применить параметры кодирования тира к sender (без ренеготиации). */
+  private applyTier(sender: RTCRtpSender, tier: QualityTier): void {
+    const { maxBitrate, scaleResolutionDownBy } = TIER_PARAMS[tier];
+    const params = sender.getParameters();
+    // encodings может быть пустым до первой ренеготиации — заводим одну запись.
+    const [first = {}, ...rest] = params.encodings ?? [];
+    first.maxBitrate = maxBitrate;
+    first.maxFramerate = MAX_VIDEO_FRAMERATE;
+    first.scaleResolutionDownBy = scaleResolutionDownBy;
+    params.encodings = [first, ...rest];
+    void sender.setParameters(params).catch((err) => {
+      console.warn('[pcm] setParameters (тир качества) не удался', err);
+    });
   }
 
   /** Закрыть соединение с пиром и освободить ресурсы. */
@@ -180,9 +278,12 @@ export class PeerConnectionManager {
     this.peers.delete(peerId);
     this.videoSenders.delete(peerId);
     this.pendingIce.delete(peerId);
+    this.requestedTiers.delete(peerId);
+    this.appliedTiers.delete(peerId);
+    this.sentTiers.delete(peerId);
     this.onRemoteStream(peerId, null);
-    // Пир ушёл — потоков стало меньше, можно поднять качество оставшимся.
-    this.refreshVideoTiers();
+    // Пир ушёл — освободился бюджет, можно поднять качество оставшимся.
+    this.scheduleAllocation();
   }
 
   /**

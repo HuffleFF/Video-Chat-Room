@@ -59,6 +59,12 @@ export function registerSocketHandlers(io: IO, services: SocketServices): void {
       io.to(to).emit('signal-ice', { from: socket.id, candidate });
     });
 
+    // Запрос качества (receiver-driven): получатель просит отправителя `to` слать
+    // ему видео в нужном тире. Чистый relay без домена, как и сигналинг.
+    socket.on('request-quality', ({ to, tier }) => {
+      io.to(to).emit('request-quality', { from: socket.id, tier });
+    });
+
     // 6.3 — чат.
     socket.on('chat-message', ({ text }) => {
       const roomId = socket.data.roomId;

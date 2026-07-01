@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { MAX_PARTICIPANTS } from '@video-chat-room/shared';
+import { MAX_PARTICIPANTS, type QualityTier } from '@video-chat-room/shared';
 
 import { Banner } from '../components/Banner';
 import { ChatPanel } from '../components/ChatPanel';
@@ -21,6 +21,17 @@ interface StageLayout {
   focusedId: string | null;
 }
 
+/**
+ * Желаемое качество видео пира по размеру его плитки на экране (receiver-driven).
+ * Двое в комнате — всегда 720p; в спотлайте крупная плитка high, полоска low;
+ * равный/угловой режимы — mid.
+ */
+function displayTierFor(peerId: string, layout: StageLayout, remoteCount: number): QualityTier {
+  if (remoteCount <= 1) return 'high';
+  if (layout.mode === 'spotlight') return layout.focusedId === peerId ? 'high' : 'low';
+  return 'mid';
+}
+
 /** Текст баннера по причине отказа в доступе к устройствам. */
 function mediaErrorText(error: LocalMediaError): string {
   switch (error) {
@@ -38,8 +49,17 @@ function mediaErrorText(error: LocalMediaError): string {
 /** Экран активного звонка: оркестрация через useRoom + видеосетка и контролы. */
 export function RoomCall({ roomId, displayName }: { roomId: string; displayName: string }) {
   const navigate = useNavigate();
-  const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry } =
-    useRoom(roomId, displayName);
+  const {
+    connectionState,
+    joinError,
+    selfId,
+    localMedia,
+    peers,
+    chatMessages,
+    sendChat,
+    setDisplayTiers,
+    retry,
+  } = useRoom(roomId, displayName);
   const [mediaBannerDismissed, setMediaBannerDismissed] = useState(false);
   // Раскладка сцены. Клик по камере циклит три режима:
   //   sidebar   — своя камера маленькая в углу, удалённые в сетке (по умолчанию);
@@ -52,6 +72,13 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
       if (prev.mode === 'equal') return { mode: 'sidebar', focusedId: null };
       return { mode: 'spotlight', focusedId: id };
     });
+
+  // Сообщаем PCM желаемое качество каждого пира по размеру его плитки (receiver-driven).
+  useEffect(() => {
+    const tiers = new Map<string, QualityTier>();
+    for (const p of peers) tiers.set(p.id, displayTierFor(p.id, layout, peers.length));
+    setDisplayTiers(tiers);
+  }, [peers, layout, setDisplayTiers]);
 
   if (joinError === 'ROOM_FULL') {
     return (

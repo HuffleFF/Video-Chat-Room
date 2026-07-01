@@ -32,6 +32,13 @@ export interface ParticipantInfo extends MediaFlags {
   name: string;
 }
 
+/**
+ * Запрошенное получателем качество исходящего видео отправителя (mesh).
+ * Получатель просит разрешение под размер плитки, под которой показывает пира;
+ * отправитель применяет к своему sender на этого получателя (см. design §13).
+ */
+export type QualityTier = 'low' | 'mid' | 'high';
+
 /** Вид сообщения чата: пользовательское или системное (вход/выход). */
 export type ChatMessageKind = 'user' | 'system';
 

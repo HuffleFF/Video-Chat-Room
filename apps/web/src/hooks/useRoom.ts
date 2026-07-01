@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { ChatMessage, JoinErrorReason } from '@video-chat-room/shared';
+import type { ChatMessage, JoinErrorReason, QualityTier } from '@video-chat-room/shared';
 
 import { SocketClient, type ConnectionState } from '../signaling/socketClient';
 import { PeerConnectionManager } from '../webrtc/PeerConnectionManager';
@@ -19,6 +19,8 @@ export interface UseRoomResult {
   peers: RemotePeer[];
   chatMessages: ChatMessage[];
   sendChat: (text: string) => void;
+  /** Сообщить, в каком размере показывается каждый удалённый пир (receiver-driven качество). */
+  setDisplayTiers: (tiers: Map<string, QualityTier>) => void;
   /** Повторить вход (например, после ROOM_FULL). */
   retry: () => void;
 }
@@ -58,6 +60,11 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
     setJoinError(null);
     setRetryNonce((n) => n + 1);
   }, []);
+
+  const setDisplayTiers = useCallback(
+    (tiers: Map<string, QualityTier>) => pcm.updateDisplayTiers(tiers),
+    [pcm],
+  );
 
   // Подключение к серверу + аккуратный выход при размонтировании.
   useEffect(() => {
@@ -117,5 +124,15 @@ export function useRoom(roomId: string, displayName: string): UseRoomResult {
     retryNonce,
   ]);
 
-  return { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry };
+  return {
+    connectionState,
+    joinError,
+    selfId,
+    localMedia,
+    peers,
+    chatMessages,
+    sendChat,
+    setDisplayTiers,
+    retry,
+  };
 }

@@ -7,7 +7,7 @@
  * Для SDP/ICE заданы свои JSON-сериализуемые типы — структурно совместимые с WebRTC на клиенте.
  */
 
-import type { ChatMessage, MediaFlags, ParticipantInfo } from './types.js';
+import type { ChatMessage, MediaFlags, ParticipantInfo, QualityTier } from './types.js';
 
 // ───────────────────────── Коды ошибок ─────────────────────────
 
@@ -39,6 +39,7 @@ export const CLIENT_EVENTS = {
   SIGNAL_ICE: 'signal-ice',
   CHAT_MESSAGE: 'chat-message',
   MEDIA_STATE: 'media-state',
+  REQUEST_QUALITY: 'request-quality',
 } as const;
 
 /** Имена событий сервер → клиент. */
@@ -51,6 +52,7 @@ export const SERVER_EVENTS = {
   CHAT_MESSAGE: 'chat-message',
   SYSTEM_MESSAGE: 'system-message',
   MEDIA_STATE: 'media-state',
+  REQUEST_QUALITY: 'request-quality',
   SERVER_ERROR: 'server-error',
 } as const;
 
@@ -99,6 +101,11 @@ export interface ChatMessagePayloadC2S {
 }
 /** `media-state` от клиента — это просто флаги (id подставляет сервер). */
 export type MediaStatePayloadC2S = MediaFlags;
+/** Запрос качества к конкретному пиру: «шли мне видео в тире `tier`». */
+export interface RequestQualityPayloadC2S {
+  to: string;
+  tier: QualityTier;
+}
 
 // ───────────────────────── Payload'ы: сервер → клиент ─────────────────────────
 
@@ -143,6 +150,12 @@ export interface MediaStatePayloadS2C extends MediaFlags {
   id: string;
 }
 
+/** Запрос качества от получателя `from`: применить к своему sender на него. */
+export interface RequestQualityPayloadS2C {
+  from: string;
+  tier: QualityTier;
+}
+
 export interface ServerErrorPayloadS2C {
   code: ServerErrorCode;
   message: string;
@@ -159,6 +172,7 @@ export interface ClientToServerEvents {
   'signal-ice': (payload: SignalIcePayloadC2S) => void;
   'chat-message': (payload: ChatMessagePayloadC2S) => void;
   'media-state': (payload: MediaStatePayloadC2S) => void;
+  'request-quality': (payload: RequestQualityPayloadC2S) => void;
 }
 
 /** Сигнатуры событий сервер → клиент. */
@@ -171,6 +185,7 @@ export interface ServerToClientEvents {
   'chat-message': (payload: ChatMessagePayloadS2C) => void;
   'system-message': (payload: SystemMessagePayloadS2C) => void;
   'media-state': (payload: MediaStatePayloadS2C) => void;
+  'request-quality': (payload: RequestQualityPayloadS2C) => void;
   'server-error': (payload: ServerErrorPayloadS2C) => void;
 }
 
