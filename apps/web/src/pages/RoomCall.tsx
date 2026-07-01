@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { MAX_PARTICIPANTS, type QualityTier } from '@video-chat-room/shared';
@@ -73,6 +73,21 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
       return { mode: 'spotlight', focusedId: id };
     });
 
+  // Звук: слышно ли остальных. Выключение звука («deafen») также глушит микрофон,
+  // включение — возвращает его, если он был включён до этого.
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const micBeforeDeafenRef = useRef(false);
+  const toggleSound = (): void => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    if (!next) {
+      micBeforeDeafenRef.current = localMedia.micEnabled;
+      if (localMedia.micEnabled) localMedia.toggleMic();
+    } else if (micBeforeDeafenRef.current && !localMedia.micEnabled) {
+      localMedia.toggleMic();
+    }
+  };
+
   // Сообщаем PCM желаемое качество каждого пира по размеру его плитки (receiver-driven).
   useEffect(() => {
     const tiers = new Map<string, QualityTier>();
@@ -132,6 +147,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     stream: p.stream,
     micEnabled: p.micEnabled,
     cameraEnabled: p.cameraEnabled,
+    outputMuted: !soundEnabled,
     onClick: () => cycleTile(p.id),
   }));
 
@@ -213,8 +229,10 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
         <ControlBar
           micEnabled={localMedia.micEnabled}
           cameraEnabled={localMedia.cameraEnabled}
+          soundEnabled={soundEnabled}
           onToggleMic={localMedia.toggleMic}
           onToggleCamera={() => void localMedia.toggleCamera()}
+          onToggleSound={toggleSound}
           onLeave={() => navigate('/')}
         />
       </div>

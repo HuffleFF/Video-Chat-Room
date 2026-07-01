@@ -5,17 +5,23 @@ import styles from './ControlBar.module.scss';
 export interface ControlBarProps {
   micEnabled: boolean;
   cameraEnabled: boolean;
+  /** Слышно ли остальных участников (режим «выключить звук»). */
+  soundEnabled: boolean;
   onToggleMic: () => void;
   onToggleCamera: () => void;
+  /** Выключить/включить звук; выключение также глушит микрофон. */
+  onToggleSound: () => void;
   onLeave: () => void;
 }
 
-/** Панель управления звонком: микрофон, камера, копирование ссылки, выход (US-3/US-7/US-10). */
+/** Панель управления звонком: микрофон, камера, звук, копирование ссылки, выход (US-3/US-7/US-10). */
 export function ControlBar({
   micEnabled,
   cameraEnabled,
+  soundEnabled,
   onToggleMic,
   onToggleCamera,
+  onToggleSound,
   onLeave,
 }: ControlBarProps) {
   const [copied, setCopied] = useState(false);
@@ -45,6 +51,7 @@ export function ControlBar({
       <button onClick={onToggleCamera}>
         {cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}
       </button>
+      <button onClick={onToggleSound}>{soundEnabled ? 'Выключить звук' : 'Включить звук'}</button>
       <button onClick={copyLink}>{copied ? 'Ссылка скопирована ✓' : 'Копировать ссылку'}</button>
       <button className={styles.leave} onClick={onLeave}>
         Выйти

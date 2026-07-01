@@ -9,6 +9,8 @@ export interface VideoTileProps {
   cameraEnabled: boolean;
   /** Своя плитка: видео без звука (эхо) и зеркальное. */
   isSelf?: boolean;
+  /** Заглушить вывод звука этой плитки (режим «выключить звук»). */
+  outputMuted?: boolean;
   /** Клик по плитке (используется для спотлайта). Если задан — плитка кликабельна. */
   onClick?: () => void;
 }
@@ -44,6 +46,7 @@ export function VideoTile({
   micEnabled,
   cameraEnabled,
   isSelf = false,
+  outputMuted = false,
   onClick,
 }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -98,7 +101,7 @@ export function VideoTile({
         ref={videoRef}
         autoPlay
         playsInline
-        muted={isSelf}
+        muted={isSelf || outputMuted}
         className={isSelf ? `${styles.video} ${styles.videoSelf}` : styles.video}
         style={{ display: showVideo ? 'block' : 'none' }}
       />
