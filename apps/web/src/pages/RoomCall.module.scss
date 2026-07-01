@@ -46,6 +46,50 @@
   }
 }
 
+/* Спотлайт: одна камера на всю сцену + вертикальная полоса миниатюр сбоку. */
+.spotlight {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  padding: 20px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.spotlightMain {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+
+  /* Внутренний VideoTile закреплён по краям главной области: его размер задаётся
+     контейнером (inset:0), а не разрешением видеопотока — иначе плитка разрастается. */
+  > div {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+  }
+}
+
+.spotlightStrip {
+  width: clamp(140px, 16vw, 200px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.stripItem {
+  flex: none;
+
+  > div {
+    width: 100%;
+  }
+}
+
 .header {
   padding: 12px 20px;
   color: var(--muted);

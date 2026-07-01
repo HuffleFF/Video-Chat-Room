@@ -9,6 +9,8 @@ export interface VideoTileProps {
   cameraEnabled: boolean;
   /** Своя плитка: видео без звука (эхо) и зеркальное. */
   isSelf?: boolean;
+  /** Клик по плитке (используется для спотлайта). Если задан — плитка кликабельна. */
+  onClick?: () => void;
 }
 
 /** Силуэт-заглушка, когда камера выключена или потока нет. */
@@ -42,10 +44,12 @@ export function VideoTile({
   micEnabled,
   cameraEnabled,
   isSelf = false,
+  onClick,
 }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [needsGesture, setNeedsGesture] = useState(false);
   const showVideo = cameraEnabled && stream !== null;
+  const clickable = typeof onClick === 'function';
 
   useEffect(() => {
     const el = videoRef.current;
@@ -73,7 +77,23 @@ export function VideoTile({
   };
 
   return (
-    <div className={styles.tile} data-testid="tile">
+    <div
+      className={clickable ? `${styles.tile} ${styles.clickable}` : styles.tile}
+      data-testid="tile"
+      onClick={onClick}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+    >
       <video
         ref={videoRef}
         autoPlay
@@ -88,7 +108,13 @@ export function VideoTile({
         </div>
       )}
       {needsGesture && (
-        <button className={styles.sound} onClick={handleEnableSound}>
+        <button
+          className={styles.sound}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleEnableSound();
+          }}
+        >
           Включить звук
         </button>
       )}

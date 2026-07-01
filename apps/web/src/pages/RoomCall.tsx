@@ -35,6 +35,8 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry } =
     useRoom(roomId, displayName);
   const [mediaBannerDismissed, setMediaBannerDismissed] = useState(false);
+  // Спотлайт: id плитки, развёрнутой на всю сцену (остальные — полосой сбоку).
+  const [focusedId, setFocusedId] = useState<string | null>(null);
 
   if (joinError === 'ROOM_FULL') {
     return (
@@ -80,6 +82,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     micEnabled: localMedia.micEnabled,
     cameraEnabled: localMedia.cameraEnabled,
     isSelf: true,
+    onClick: () => setFocusedId(selfId),
   };
   const remoteTiles: GridTile[] = peers.map((p) => ({
     id: p.id,
@@ -87,7 +90,14 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     stream: p.stream,
     micEnabled: p.micEnabled,
     cameraEnabled: p.cameraEnabled,
+    onClick: () => setFocusedId(p.id),
   }));
+
+  // Плитка в фокусе и все остальные (своя + удалённые). Если участник,
+  // бывший в фокусе, вышел — focusedTile станет undefined и сцена вернётся к сетке.
+  const allTiles: GridTile[] = [selfTile, ...remoteTiles];
+  const focusedTile = focusedId ? allTiles.find((t) => t.id === focusedId) : undefined;
+  const otherTiles = focusedTile ? allTiles.filter((t) => t.id !== focusedTile.id) : [];
 
   const participants: ParticipantItem[] = [
     {
@@ -125,6 +135,21 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
           {remoteTiles.length === 0 ? (
             // Одни в комнате — своя камера крупно; делитесь ссылкой, чтобы позвать.
             <VideoGrid tiles={[selfTile]} />
+          ) : focusedTile ? (
+            // Спотлайт: выбранная камера на всю сцену, остальные — полосой сбоку.
+            // Клик по главной плитке возвращает обычную сетку.
+            <div className={styles.spotlight}>
+              <div className={styles.spotlightMain}>
+                <VideoTile {...focusedTile} onClick={() => setFocusedId(null)} />
+              </div>
+              <div className={styles.spotlightStrip}>
+                {otherTiles.map((tile) => (
+                  <div key={tile.id} className={styles.stripItem}>
+                    <VideoTile {...tile} onClick={() => setFocusedId(tile.id)} />
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <>
               <VideoGrid tiles={remoteTiles} />
