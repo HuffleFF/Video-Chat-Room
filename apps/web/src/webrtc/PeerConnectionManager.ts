@@ -11,14 +11,21 @@ import type { AppSocket } from '../signaling/socketClient';
 
 import { getIceServers } from './iceConfig';
 
-/**
- * Потолок исходящего видео на одного пира. В mesh каждый клиент шлёт до 3 копий
- * своего видео, поэтому кап удерживает суммарный аплинк в разумных рамках и не
- * даёт картинке рассыпаться в артефакты при нехватке полосы. PRD битрейт не
- * нормирует — значение на усмотрение разработчика (design §13, setParameters).
- */
-const MAX_VIDEO_BITRATE = 1_200_000; // ~1.2 Мбит/с
 const MAX_VIDEO_FRAMERATE = 30;
+
+/**
+ * Профиль исходящего видео по числу исходящих потоков (= число пиров) в mesh.
+ * Каждый участник шлёт свою камеру каждому отдельным потоком, поэтому при росте
+ * комнаты снижаем разрешение (scaleResolutionDownBy от 720p-захвата) и битрейт
+ * каждого потока — так суммарный аплинк держится ~постоянным (~1.2–1.4 Мбит/с) и
+ * не наступает конгестия, из-за которой оценщик полосы душит битрейт до нуля.
+ * PRD битрейт не нормирует — значения на усмотрение разработчика (design §13).
+ */
+function videoTier(peerCount: number): { maxBitrate: number; scaleResolutionDownBy: number } {
+  if (peerCount <= 1) return { maxBitrate: 1_200_000, scaleResolutionDownBy: 1 }; // 720p
+  if (peerCount === 2) return { maxBitrate: 700_000, scaleResolutionDownBy: 1.5 }; // ~480p
+  return { maxBitrate: 400_000, scaleResolutionDownBy: 2 }; // ~360p, 3+ пиров
+}
 
 export interface PeerConnectionManagerOptions {
   socket: AppSocket;
@@ -138,24 +145,28 @@ export class PeerConnectionManager {
       videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     }
     this.videoSenders.set(peerId, videoSender);
-    this.capVideoBitrate(videoSender);
+    // Новый пир меняет число исходящих потоков — пересчитываем профиль у всех.
+    this.refreshVideoTiers();
   }
 
   /**
-   * Ограничить исходящий видеопоток по битрейту и FPS через RTCRtpSender.setParameters.
-   * Не требует ренеготиации. Если encodings ещё не заполнены — заводим одну запись.
+   * Пересчитать профиль видео (разрешение/битрейт) у всех senders под текущее
+   * число пиров. Вызывается при входе/выходе участника. setParameters не требует
+   * ренеготиации; encodings может быть пустым до неё — заводим одну запись.
    */
-  private capVideoBitrate(sender: RTCRtpSender): void {
-    const params = sender.getParameters();
-    // encodings может быть пустым до первой ренеготиации — заводим одну запись,
-    // сохранив возможные существующие параметры первого слоя.
-    const [first = {}, ...rest] = params.encodings ?? [];
-    first.maxBitrate = MAX_VIDEO_BITRATE;
-    first.maxFramerate = MAX_VIDEO_FRAMERATE;
-    params.encodings = [first, ...rest];
-    void sender.setParameters(params).catch((err) => {
-      console.warn('[pcm] setParameters (кап битрейта) не удался', err);
-    });
+  private refreshVideoTiers(): void {
+    const tier = videoTier(this.videoSenders.size);
+    for (const sender of this.videoSenders.values()) {
+      const params = sender.getParameters();
+      const [first = {}, ...rest] = params.encodings ?? [];
+      first.maxBitrate = tier.maxBitrate;
+      first.maxFramerate = MAX_VIDEO_FRAMERATE;
+      first.scaleResolutionDownBy = tier.scaleResolutionDownBy;
+      params.encodings = [first, ...rest];
+      void sender.setParameters(params).catch((err) => {
+        console.warn('[pcm] setParameters (профиль видео) не удался', err);
+      });
+    }
   }
 
   /** Закрыть соединение с пиром и освободить ресурсы. */
@@ -170,6 +181,8 @@ export class PeerConnectionManager {
     this.videoSenders.delete(peerId);
     this.pendingIce.delete(peerId);
     this.onRemoteStream(peerId, null);
+    // Пир ушёл — потоков стало меньше, можно поднять качество оставшимся.
+    this.refreshVideoTiers();
   }
 
   /**
