@@ -102,8 +102,24 @@ describe('Socket.io integration', () => {
     b.emit('chat-message', { text: '  привет  ' });
     const [ca, cb] = await Promise.all([aGot, bGot]);
     assert.equal(ca.authorName, 'Bob');
+    assert.equal(ca.authorId, b.id); // authorId = socketId отправителя
     assert.equal(ca.text, 'привет');
     assert.equal(cb.text, 'привет');
+  });
+
+  it('chat-message: одинаковые ники → разные authorId в payload', async () => {
+    const a = connect();
+    const b = connect();
+    await Promise.all([waitConnect(a), waitConnect(b)]);
+    await join(a, 'dup', 'Иван');
+    await join(b, 'dup', 'Иван');
+
+    const aGotB = once(a, 'chat-message');
+    b.emit('chat-message', { text: 'я второй Иван' });
+    const fromB = await aGotB;
+    assert.equal(fromB.authorName, 'Иван');
+    assert.equal(fromB.authorId, b.id);
+    assert.notEqual(fromB.authorId, a.id); // различает тёзок
   });
 
   it('media-state: рассылается остальным', async () => {
