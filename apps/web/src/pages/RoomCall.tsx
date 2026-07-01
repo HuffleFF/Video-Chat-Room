@@ -15,6 +15,12 @@ import screen from '../styles/Screen.module.scss';
 
 import styles from './RoomCall.module.scss';
 
+/** Режим раскладки сцены и id плитки в спотлайте (актуален только для mode==='spotlight'). */
+interface StageLayout {
+  mode: 'sidebar' | 'spotlight' | 'equal';
+  focusedId: string | null;
+}
+
 /** Текст баннера по причине отказа в доступе к устройствам. */
 function mediaErrorText(error: LocalMediaError): string {
   switch (error) {
@@ -35,8 +41,17 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
   const { connectionState, joinError, selfId, localMedia, peers, chatMessages, sendChat, retry } =
     useRoom(roomId, displayName);
   const [mediaBannerDismissed, setMediaBannerDismissed] = useState(false);
-  // Спотлайт: id плитки, развёрнутой на всю сцену (остальные — полосой сбоку).
-  const [focusedId, setFocusedId] = useState<string | null>(null);
+  // Раскладка сцены. Клик по камере циклит три режима:
+  //   sidebar   — своя камера маленькая в углу, удалённые в сетке (по умолчанию);
+  //   spotlight — выбранная камера на всю сцену, остальные полосой сбоку;
+  //   equal     — все панели (свои + удалённые) одного усреднённого размера.
+  const [layout, setLayout] = useState<StageLayout>({ mode: 'sidebar', focusedId: null });
+  const cycleTile = (id: string): void =>
+    setLayout((prev) => {
+      if (prev.mode === 'spotlight' && prev.focusedId === id) return { mode: 'equal', focusedId: null };
+      if (prev.mode === 'equal') return { mode: 'sidebar', focusedId: null };
+      return { mode: 'spotlight', focusedId: id };
+    });
 
   if (joinError === 'ROOM_FULL') {
     return (
@@ -82,7 +97,7 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     micEnabled: localMedia.micEnabled,
     cameraEnabled: localMedia.cameraEnabled,
     isSelf: true,
-    onClick: () => setFocusedId(selfId),
+    onClick: () => cycleTile(selfId),
   };
   const remoteTiles: GridTile[] = peers.map((p) => ({
     id: p.id,
@@ -90,13 +105,16 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
     stream: p.stream,
     micEnabled: p.micEnabled,
     cameraEnabled: p.cameraEnabled,
-    onClick: () => setFocusedId(p.id),
+    onClick: () => cycleTile(p.id),
   }));
 
   // Плитка в фокусе и все остальные (своя + удалённые). Если участник,
   // бывший в фокусе, вышел — focusedTile станет undefined и сцена вернётся к сетке.
   const allTiles: GridTile[] = [selfTile, ...remoteTiles];
-  const focusedTile = focusedId ? allTiles.find((t) => t.id === focusedId) : undefined;
+  const focusedTile =
+    layout.mode === 'spotlight' && layout.focusedId
+      ? allTiles.find((t) => t.id === layout.focusedId)
+      : undefined;
   const otherTiles = focusedTile ? allTiles.filter((t) => t.id !== focusedTile.id) : [];
 
   const participants: ParticipantItem[] = [
@@ -135,17 +153,21 @@ export function RoomCall({ roomId, displayName }: { roomId: string; displayName:
           {remoteTiles.length === 0 ? (
             // Одни в комнате — своя камера крупно; делитесь ссылкой, чтобы позвать.
             <VideoGrid tiles={[selfTile]} />
+          ) : layout.mode === 'equal' ? (
+            // Равный режим: все панели (свои + удалённые) одного размера в сетке.
+            // Клик по любой плитке возвращает к угловой раскладке (следующий шаг цикла).
+            <VideoGrid tiles={allTiles} />
           ) : focusedTile ? (
             // Спотлайт: выбранная камера на всю сцену, остальные — полосой сбоку.
-            // Клик по главной плитке возвращает обычную сетку.
+            // Клик по главной плитке переводит в равный режим (следующий шаг цикла).
             <div className={styles.spotlight}>
               <div className={styles.spotlightMain}>
-                <VideoTile {...focusedTile} onClick={() => setFocusedId(null)} />
+                <VideoTile {...focusedTile} />
               </div>
               <div className={styles.spotlightStrip}>
                 {otherTiles.map((tile) => (
                   <div key={tile.id} className={styles.stripItem}>
-                    <VideoTile {...tile} onClick={() => setFocusedId(tile.id)} />
+                    <VideoTile {...tile} />
                   </div>
                 ))}
               </div>
